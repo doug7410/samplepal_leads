@@ -9,21 +9,31 @@ import { useColumnVisibility } from '@/hooks/use-column-visibility';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Building2, Edit, FilterIcon, Trash2, X } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { ArrowDown, ArrowUp, ArrowUpDown, Building2, Check, Edit, FilterIcon, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import type { DealStatus } from '@/constants/deal-status';
 
-interface Company {
+interface Territory {
     id: number;
-    company_name: string;
-    website: string | null;
+    name: string;
+    company_id: number;
+}
+
+interface Office {
+    id: number;
+    name: string | null;
+    territory_id: number;
+    city_or_region: string | null;
+    state: string | null;
     deleted_at: string | null;
+    territory?: Territory;
 }
 
 interface Contact {
     id: number;
-    company_id: number;
+    office_id: number;
     first_name: string;
     last_name: string;
     email: string | null;
@@ -35,19 +45,24 @@ interface Contact {
     deal_status: DealStatus;
     created_at: string;
     updated_at: string;
-    company: Company;
+    office: Office;
 }
 
 interface ContactsIndexProps {
     contacts: Contact[];
+    territories: {
+        id: number;
+        name: string;
+        company_id: number;
+    }[];
     companies: {
         id: number;
-        company_name: string;
+        name: string;
     }[];
     jobTitles: string[];
     jobCategories: string[];
     filters: {
-        company_id?: number;
+        territory_id?: number;
         deal_status?: string;
         job_title?: string;
         job_title_category?: string;
@@ -66,7 +81,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-export default function ContactsIndex({ contacts, companies, jobTitles, jobCategories, filters }: ContactsIndexProps) {
+export default function ContactsIndex({ contacts, territories, companies, jobTitles, jobCategories, filters }: ContactsIndexProps) {
     const [sortKey, setSortKey] = useState<string | null>(null);
     const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
@@ -78,7 +93,11 @@ export default function ContactsIndex({ contacts, companies, jobTitles, jobCateg
             { key: 'phone', label: 'Phone' },
             { key: 'job_title', label: 'Job Title' },
             { key: 'job_category', label: 'Job Category', defaultVisible: false },
-            { key: 'company', label: 'Company' },
+            { key: 'reason', label: 'Categorization Reason' },
+            { key: 'champion', label: 'Champion' },
+            { key: 'champion_reason', label: 'Champion Reason', defaultVisible: false },
+            { key: 'approved', label: 'Approved' },
+            { key: 'territory', label: 'Territory' },
             { key: 'deal_status', label: 'Deal Status' },
         ],
         [],
@@ -96,16 +115,14 @@ export default function ContactsIndex({ contacts, companies, jobTitles, jobCateg
 
     const visibleColumnCount = useMemo(() => columnDefs.filter((c) => isVisible(c.key)).length, [columnDefs, isVisible]);
 
-    // Determine company name if we're filtering by company
-    const companyName = filters.company_id && contacts.length > 0 ? contacts[0].company.company_name : null;
+    const territoryName = filters.territory_id && contacts.length > 0 ? contacts[0].office?.territory?.name : null;
 
-    // Handle company filter change
-    const handleCompanyChange = (value: string) => {
+    const handleTerritoryChange = (value: string) => {
         router.get(
             route('contacts.index'),
             {
                 ...filters,
-                company_id: value === 'all' ? null : value,
+                territory_id: value === 'all' ? null : value,
             },
             {
                 preserveState: true,
@@ -114,7 +131,6 @@ export default function ContactsIndex({ contacts, companies, jobTitles, jobCateg
         );
     };
 
-    // Handle deal status filter change
     const handleDealStatusChange = (value: string) => {
         router.get(
             route('contacts.index'),
@@ -171,7 +187,6 @@ export default function ContactsIndex({ contacts, companies, jobTitles, jobCateg
         );
     };
 
-    // Handle contact deletion
     const handleDelete = (contact: Contact) => {
         if (confirm(`Are you sure you want to delete ${contact.first_name} ${contact.last_name}? This action cannot be undone.`)) {
             router.delete(route('contacts.destroy', { id: contact.id }));
@@ -220,13 +235,29 @@ export default function ContactsIndex({ contacts, companies, jobTitles, jobCateg
                     aVal = (a.job_title_category || '').toLowerCase();
                     bVal = (b.job_title_category || '').toLowerCase();
                     break;
-                case 'website':
-                    aVal = (a.company?.website || '').toLowerCase();
-                    bVal = (b.company?.website || '').toLowerCase();
+                case 'reason':
+                    aVal = (a.latest_categorization?.reasoning || '').toLowerCase();
+                    bVal = (b.latest_categorization?.reasoning || '').toLowerCase();
                     break;
-                case 'company':
-                    aVal = (a.company?.company_name || '').toLowerCase();
-                    bVal = (b.company?.company_name || '').toLowerCase();
+                case 'approved':
+                    aVal = a.categorization_approved ? 'a' : 'z';
+                    bVal = b.categorization_approved ? 'a' : 'z';
+                    break;
+                case 'champion':
+                    aVal = a.is_champion ? 'a' : 'z';
+                    bVal = b.is_champion ? 'a' : 'z';
+                    break;
+                case 'champion_reason':
+                    aVal = (a.latest_champion_assessment?.reasoning || '').toLowerCase();
+                    bVal = (b.latest_champion_assessment?.reasoning || '').toLowerCase();
+                    break;
+                case 'website':
+                    aVal = (a.office?.territory?.name || '').toLowerCase();
+                    bVal = (b.office?.territory?.name || '').toLowerCase();
+                    break;
+                case 'territory':
+                    aVal = (a.office?.territory?.name || '').toLowerCase();
+                    bVal = (b.office?.territory?.name || '').toLowerCase();
                     break;
                 case 'deal_status':
                     aVal = a.deal_status;
@@ -243,14 +274,14 @@ export default function ContactsIndex({ contacts, companies, jobTitles, jobCateg
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={companyName ? `${companyName} Contacts` : 'Contacts'} />
+            <Head title={territoryName ? `${territoryName} Contacts` : 'Contacts'} />
             <div className="flex h-full flex-1 flex-col gap-4 p-4">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <h1 className="text-2xl font-bold">
-                            {companyName ? (
+                            {territoryName ? (
                                 <>
-                                    <span className="text-neutral-500">Contacts for</span> {companyName}
+                                    <span className="text-neutral-500">Contacts for</span> {territoryName}
                                 </>
                             ) : (
                                 'All Contacts'
@@ -259,7 +290,7 @@ export default function ContactsIndex({ contacts, companies, jobTitles, jobCateg
                         <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-sm font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400">
                             {contacts.length}
                         </span>
-                        {filters.company_id && (
+                        {filters.territory_id && (
                             <div className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-800/30 dark:text-blue-400">
                                 Filtered
                             </div>
@@ -285,20 +316,20 @@ export default function ContactsIndex({ contacts, companies, jobTitles, jobCateg
                         </div>
 
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                            {/* Company Filter */}
+                            {/* Territory Filter */}
                             <div className="space-y-2">
-                                <label htmlFor="company-filter" className="text-sm font-medium">
-                                    Company
+                                <label htmlFor="territory-filter" className="text-sm font-medium">
+                                    Territory
                                 </label>
-                                <Select value={filters.company_id?.toString() || 'all'} onValueChange={handleCompanyChange}>
-                                    <SelectTrigger id="company-filter" className="w-full">
-                                        <SelectValue placeholder="Filter by company" />
+                                <Select value={filters.territory_id?.toString() || 'all'} onValueChange={handleTerritoryChange}>
+                                    <SelectTrigger id="territory-filter" className="w-full">
+                                        <SelectValue placeholder="Filter by territory" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="all">All Companies</SelectItem>
-                                        {companies.map((company) => (
-                                            <SelectItem key={company.id} value={company.id.toString()}>
-                                                {company.company_name}
+                                        <SelectItem value="all">All Territories</SelectItem>
+                                        {territories.map((territory) => (
+                                            <SelectItem key={territory.id} value={territory.id.toString()}>
+                                                {territory.name}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -382,8 +413,12 @@ export default function ContactsIndex({ contacts, companies, jobTitles, jobCateg
                                 </RadioGroup>
                             </div>
 
-                            {/* Reset filters button - only show when filters are active */}
-                            {(filters.company_id || filters.deal_status || filters.job_title || filters.job_title_category || filters.has_email) && (
+                            {/* Reset filters button */}
+                            {(filters.territory_id ||
+                                filters.deal_status ||
+                                filters.job_title ||
+                                filters.job_title_category ||
+                                filters.has_email) && (
                                 <div className="flex items-end">
                                     <Button
                                         variant="outline"
@@ -442,24 +477,7 @@ export default function ContactsIndex({ contacts, companies, jobTitles, jobCateg
                                             </td>
                                         )}
                                         {isVisible('website') && (
-                                            <td className="px-4 py-3 text-sm whitespace-nowrap">
-                                                {contact.company?.website ? (
-                                                    <a
-                                                        href={
-                                                            contact.company.website.startsWith('http')
-                                                                ? contact.company.website
-                                                                : `https://${contact.company.website}`
-                                                        }
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-blue-600 hover:underline dark:text-blue-400"
-                                                    >
-                                                        {contact.company.website.replace(/^https?:\/\//, '')}
-                                                    </a>
-                                                ) : (
-                                                    '-'
-                                                )}
-                                            </td>
+                                            <td className="px-4 py-3 text-sm whitespace-nowrap">-</td>
                                         )}
                                         {isVisible('phone') && (
                                             <td className="px-4 py-3 text-sm whitespace-nowrap">
@@ -472,17 +490,82 @@ export default function ContactsIndex({ contacts, companies, jobTitles, jobCateg
                                         {isVisible('job_category') && (
                                             <td className="px-4 py-3 text-sm whitespace-nowrap">{contact.job_title_category || '-'}</td>
                                         )}
-                                        {isVisible('company') && (
-                                            <td className="px-4 py-3 text-sm whitespace-nowrap">
-                                                <Link
-                                                    href={route('contacts.index', { company_id: contact.company_id })}
-                                                    className="text-blue-600 hover:underline dark:text-blue-400"
+                                        {isVisible('reason') && (
+                                            <td className="max-w-xs px-4 py-3 text-sm">
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <span className="line-clamp-2 cursor-default">{contact.latest_categorization?.reasoning || '-'}</span>
+                                                    </TooltipTrigger>
+                                                    {contact.latest_categorization?.reasoning && (
+                                                        <TooltipContent side="bottom" className="max-w-sm">{contact.latest_categorization.reasoning}</TooltipContent>
+                                                    )}
+                                                </Tooltip>
+                                            </td>
+                                        )}
+                                        {isVisible('champion') && (
+                                            <td className="px-4 py-3 text-center text-sm whitespace-nowrap">
+                                                <button
+                                                    onClick={() =>
+                                                        router.post(route('contacts.toggle-champion', { id: contact.id }), {}, { preserveScroll: true })
+                                                    }
+                                                    className="cursor-pointer"
                                                 >
-                                                    {contact.company?.company_name || '-'}
-                                                </Link>
-                                                {contact.company?.deleted_at && (
-                                                    <Badge className="ml-1 bg-red-100 text-red-800">Deleted</Badge>
+                                                    {contact.is_champion ? (
+                                                        <Badge className="bg-yellow-100 text-yellow-800 hover:bg-neutral-100 hover:text-neutral-600 dark:bg-yellow-800/30 dark:text-yellow-400">
+                                                            Champion
+                                                        </Badge>
+                                                    ) : (
+                                                        <span className="text-neutral-300 hover:text-yellow-600">-</span>
+                                                    )}
+                                                </button>
+                                            </td>
+                                        )}
+                                        {isVisible('champion_reason') && (
+                                            <td className="max-w-xs px-4 py-3 text-sm">
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <span className="line-clamp-2 cursor-default">{contact.latest_champion_assessment?.reasoning || '-'}</span>
+                                                    </TooltipTrigger>
+                                                    {contact.latest_champion_assessment?.reasoning && (
+                                                        <TooltipContent side="bottom" className="max-w-sm">{contact.latest_champion_assessment.reasoning}</TooltipContent>
+                                                    )}
+                                                </Tooltip>
+                                            </td>
+                                        )}
+                                        {isVisible('approved') && (
+                                            <td className="px-4 py-3 text-center text-sm whitespace-nowrap">
+                                                <button
+                                                    onClick={() =>
+                                                        router.post(route('contacts.toggle-approval', { id: contact.id }), {}, { preserveScroll: true })
+                                                    }
+                                                    className="cursor-pointer"
+                                                >
+                                                    {contact.categorization_approved ? (
+                                                        <Badge className="bg-green-100 text-green-800 hover:bg-red-100 hover:text-red-800 dark:bg-green-800/30 dark:text-green-400">
+                                                            <Check size={12} className="mr-1" />
+                                                            Approved
+                                                        </Badge>
+                                                    ) : (
+                                                        <Badge className="bg-red-100 text-red-800 hover:bg-green-100 hover:text-green-800 dark:bg-red-800/30 dark:text-red-400">
+                                                            Pending
+                                                        </Badge>
+                                                    )}
+                                                </button>
+                                            </td>
+                                        )}
+                                        {isVisible('territory') && (
+                                            <td className="px-4 py-3 text-sm whitespace-nowrap">
+                                                {contact.office?.territory ? (
+                                                    <Link
+                                                        href={route('contacts.index', { territory_id: contact.office.territory.id })}
+                                                        className="text-blue-600 hover:underline dark:text-blue-400"
+                                                    >
+                                                        {contact.office.territory.name}
+                                                    </Link>
+                                                ) : (
+                                                    '-'
                                                 )}
+                                                {contact.office?.deleted_at && <Badge className="ml-1 bg-red-100 text-red-800">Deleted</Badge>}
                                             </td>
                                         )}
                                         {isVisible('deal_status') && (

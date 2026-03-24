@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import WysiwygEditor from '@/components/wysiwyg-editor';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type Company, type Contact } from '@/types';
+import { type BreadcrumbItem, type Contact, type Territory } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { Building, ChevronLeft, Save, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -26,7 +26,7 @@ function htmlToPlainText(html: string): string {
 }
 
 interface CampaignCreateProps {
-    companies: Company[];
+    territories: Territory[];
     contacts: Contact[];
 }
 
@@ -45,7 +45,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-export default function CampaignCreate({ companies, contacts }: CampaignCreateProps) {
+export default function CampaignCreate({ territories, contacts }: CampaignCreateProps) {
     const { data, setData, post, processing, errors } = useForm({
         name: '',
         description: '',
@@ -56,7 +56,7 @@ export default function CampaignCreate({ companies, contacts }: CampaignCreatePr
         reply_to: '',
         type: 'contact', // Default to contact campaign
         contact_ids: [] as number[],
-        company_ids: [] as number[],
+        territory_ids: [] as number[],
         schedule_campaign: false,
         scheduled_at: '',
     });
@@ -70,8 +70,8 @@ export default function CampaignCreate({ companies, contacts }: CampaignCreatePr
         const q = searchQuery.toLowerCase();
         return eligible.filter((c) => {
             const fullName = `${c.first_name} ${c.last_name}`.toLowerCase();
-            const company = c.company?.company_name?.toLowerCase() ?? '';
-            return fullName.includes(q) || company.includes(q);
+            const territory = c.office?.territory?.name?.toLowerCase() ?? '';
+            return fullName.includes(q) || territory.includes(q);
         });
     }, [contacts, searchQuery]);
 
@@ -84,8 +84,8 @@ export default function CampaignCreate({ companies, contacts }: CampaignCreatePr
                 return;
             }
         } else {
-            if (data.company_ids.length === 0) {
-                alert('You need to select at least one company for this campaign');
+            if (data.territory_ids.length === 0) {
+                alert('You need to select at least one territory for this campaign');
                 return;
             }
         }
@@ -143,7 +143,7 @@ export default function CampaignCreate({ companies, contacts }: CampaignCreatePr
                                             setData('type', value);
                                             // Reset the appropriate IDs when switching types
                                             if (value === 'contact') {
-                                                setData('company_ids', []);
+                                                setData('territory_ids', []);
                                             } else {
                                                 setData('contact_ids', []);
                                             }
@@ -154,13 +154,13 @@ export default function CampaignCreate({ companies, contacts }: CampaignCreatePr
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="contact">Individual Contacts</SelectItem>
-                                            <SelectItem value="company">Company (All Contacts)</SelectItem>
+                                            <SelectItem value="company">Territory (All Contacts)</SelectItem>
                                         </SelectContent>
                                     </Select>
                                     <div className="mt-1 text-xs text-gray-500">
                                         {data.type === 'contact'
                                             ? 'Target individual contacts based on criteria'
-                                            : 'Target all contacts within selected companies'}
+                                            : 'Target all contacts within selected territories'}
                                     </div>
                                 </div>
 
@@ -299,7 +299,7 @@ export default function CampaignCreate({ companies, contacts }: CampaignCreatePr
                                         <div className="mt-3 rounded-md border">
                                             <div className="border-b px-4 py-2 text-sm font-medium text-gray-500">Plain Text Preview</div>
                                             <div className="p-4">
-                                                <pre className="whitespace-pre-wrap font-mono text-sm text-gray-700">{plainTextPreview}</pre>
+                                                <pre className="font-mono text-sm whitespace-pre-wrap text-gray-700">{plainTextPreview}</pre>
                                             </div>
                                         </div>
                                     )}
@@ -339,16 +339,16 @@ export default function CampaignCreate({ companies, contacts }: CampaignCreatePr
                                             type="button"
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => setData('contact_ids', visibleContacts.map((c) => c.id))}
+                                            onClick={() =>
+                                                setData(
+                                                    'contact_ids',
+                                                    visibleContacts.map((c) => c.id),
+                                                )
+                                            }
                                         >
                                             Select All
                                         </Button>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => setData('contact_ids', [])}
-                                        >
+                                        <Button type="button" variant="outline" size="sm" onClick={() => setData('contact_ids', [])}>
                                             Clear All
                                         </Button>
                                     </div>
@@ -371,9 +371,7 @@ export default function CampaignCreate({ companies, contacts }: CampaignCreatePr
                                                     />
                                                     <Label htmlFor={`contact_${contact.id}`} className="cursor-pointer text-sm">
                                                         {contact.first_name} {contact.last_name}
-                                                        {contact.company && (
-                                                            <span className="ml-1 text-gray-500">{contact.company.company_name}</span>
-                                                        )}
+                                                        {contact.office?.territory && <span className="ml-1 text-gray-500">{contact.office.territory.name}</span>}
                                                     </Label>
                                                 </div>
                                             ))
@@ -412,59 +410,59 @@ export default function CampaignCreate({ companies, contacts }: CampaignCreatePr
                             {data.type === 'company' && (
                                 <div className="space-y-4">
                                     <p className="text-sm text-gray-600">
-                                        Select companies to target. All contacts with valid emails in these companies will receive the campaign. The{' '}
-                                        <code>&#123;&#123;recipients&#125;&#125;</code> variable will list all contacts in each company.
+                                        Select territories to target. All contacts with valid emails in these territories will receive the campaign.
+                                        The <code>&#123;&#123;recipients&#125;&#125;</code> variable will list all contacts in each territory.
                                     </p>
 
-                                    {/* Company Selection */}
+                                    {/* Territory Selection */}
                                     <div>
-                                        <Label className="mb-2 block">Select Companies</Label>
+                                        <Label className="mb-2 block">Select Territories</Label>
                                         <div className="max-h-96 space-y-2 overflow-y-auto rounded-md border p-3">
-                                            {companies &&
-                                                companies.map((company) => (
-                                                    <div key={company.id} className="flex items-center space-x-2">
+                                            {territories &&
+                                                territories.map((territory) => (
+                                                    <div key={territory.id} className="flex items-center space-x-2">
                                                         <Checkbox
-                                                            id={`company_${company.id}`}
-                                                            checked={data.company_ids.includes(company.id)}
+                                                            id={`territory_${territory.id}`}
+                                                            checked={data.territory_ids.includes(territory.id)}
                                                             onCheckedChange={(checked) => {
-                                                                const newCompanyIds = checked
-                                                                    ? [...data.company_ids, company.id]
-                                                                    : data.company_ids.filter((id) => id !== company.id);
+                                                                const newTerritoryIds = checked
+                                                                    ? [...data.territory_ids, territory.id]
+                                                                    : data.territory_ids.filter((id) => id !== territory.id);
 
-                                                                setData('company_ids', newCompanyIds);
+                                                                setData('territory_ids', newTerritoryIds);
                                                             }}
                                                         />
-                                                        <Label htmlFor={`company_${company.id}`} className="text-sm">
-                                                            {company.company_name}
+                                                        <Label htmlFor={`territory_${territory.id}`} className="text-sm">
+                                                            {territory.name}
                                                         </Label>
                                                     </div>
                                                 ))}
                                         </div>
                                     </div>
 
-                                    {/* Company Count and Summary */}
+                                    {/* Territory Count and Summary */}
                                     <div className="mt-6 rounded-md bg-gray-50 p-4">
                                         <div className="flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                                 <Building size={16} className="text-gray-500" />
-                                                <span className="font-medium">Selected Companies</span>
+                                                <span className="font-medium">Selected Territories</span>
                                             </div>
-                                            <span className="font-semibold">{data.company_ids.length}</span>
+                                            <span className="font-semibold">{data.territory_ids.length}</span>
                                         </div>
                                         <div className="mt-1 text-xs text-gray-500">
-                                            {data.company_ids.length === 0
-                                                ? 'No companies selected. Select at least one company to proceed.'
-                                                : `${data.company_ids.length} companies will be targeted in this campaign.`}
+                                            {data.territory_ids.length === 0
+                                                ? 'No territories selected. Select at least one territory to proceed.'
+                                                : `${data.territory_ids.length} territories will be targeted in this campaign.`}
                                         </div>
 
-                                        {/* Show selected companies */}
-                                        {data.company_ids.length > 0 && (
+                                        {/* Show selected territories */}
+                                        {data.territory_ids.length > 0 && (
                                             <div className="mt-3 text-xs">
-                                                <div className="font-medium">Selected companies:</div>
+                                                <div className="font-medium">Selected territories:</div>
                                                 <ul className="list-disc pl-4">
-                                                    {data.company_ids.map((id) => {
-                                                        const company = companies.find((c) => c.id === id);
-                                                        return company ? <li key={id}>{company.company_name}</li> : null;
+                                                    {data.territory_ids.map((id) => {
+                                                        const territory = territories.find((t) => t.id === id);
+                                                        return territory ? <li key={id}>{territory.name}</li> : null;
                                                     })}
                                                 </ul>
                                             </div>
@@ -480,7 +478,7 @@ export default function CampaignCreate({ companies, contacts }: CampaignCreatePr
                                     disabled={
                                         processing ||
                                         (data.type === 'contact' && data.contact_ids.length === 0) ||
-                                        (data.type === 'company' && data.company_ids.length === 0)
+                                        (data.type === 'company' && data.territory_ids.length === 0)
                                     }
                                     className="w-full"
                                 >
@@ -495,7 +493,7 @@ export default function CampaignCreate({ companies, contacts }: CampaignCreatePr
 
                                 {data.type === 'company' && data.company_ids.length === 0 && (
                                     <div className="text-center text-xs text-amber-600">
-                                        You need to select at least one company to create a campaign
+                                        You need to select at least one territory to create a campaign
                                     </div>
                                 )}
                             </div>

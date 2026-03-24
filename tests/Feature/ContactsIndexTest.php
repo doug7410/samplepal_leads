@@ -1,7 +1,8 @@
 <?php
 
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use App\Models\User;
 
 beforeEach(function () {
@@ -9,9 +10,10 @@ beforeEach(function () {
 });
 
 it('displays contacts with job_title_category', function () {
-    $company = Company::factory()->create(['company_name' => 'Acme Corp']);
+    $territory = Territory::factory()->create(['name' => 'Acme Corp']);
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
     Contact::factory()->create([
-        'company_id' => $company->id,
+        'office_id' => $office->id,
         'first_name' => 'John',
         'last_name' => 'Doe',
         'job_title' => 'Quality Manager',
@@ -29,8 +31,9 @@ it('displays contacts with job_title_category', function () {
 });
 
 it('returns all contacts without filters', function () {
-    $company = Company::factory()->create();
-    Contact::factory()->count(3)->create(['company_id' => $company->id]);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    Contact::factory()->count(3)->create(['office_id' => $office->id]);
 
     $response = $this->actingAs($this->user)->get(route('contacts.index'));
 
@@ -41,13 +44,15 @@ it('returns all contacts without filters', function () {
     );
 });
 
-it('filters contacts by company', function () {
-    $company1 = Company::factory()->create();
-    $company2 = Company::factory()->create();
-    Contact::factory()->count(2)->create(['company_id' => $company1->id]);
-    Contact::factory()->create(['company_id' => $company2->id]);
+it('filters contacts by territory', function () {
+    $territory1 = Territory::factory()->create();
+    $territory2 = Territory::factory()->create();
+    $office1 = Office::factory()->create(['territory_id' => $territory1->id]);
+    $office2 = Office::factory()->create(['territory_id' => $territory2->id]);
+    Contact::factory()->count(2)->create(['office_id' => $office1->id]);
+    Contact::factory()->create(['office_id' => $office2->id]);
 
-    $response = $this->actingAs($this->user)->get(route('contacts.index', ['company_id' => $company1->id]));
+    $response = $this->actingAs($this->user)->get(route('contacts.index', ['territory_id' => $territory1->id]));
 
     $response->assertSuccessful();
     $response->assertInertia(fn ($page) => $page
@@ -57,9 +62,10 @@ it('filters contacts by company', function () {
 });
 
 it('filters contacts by job title', function () {
-    $company = Company::factory()->create();
-    Contact::factory()->count(2)->create(['company_id' => $company->id, 'job_title' => 'Quality Manager']);
-    Contact::factory()->create(['company_id' => $company->id, 'job_title' => 'Sales Rep']);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    Contact::factory()->count(2)->create(['office_id' => $office->id, 'job_title' => 'Quality Manager']);
+    Contact::factory()->create(['office_id' => $office->id, 'job_title' => 'Sales Rep']);
 
     $response = $this->actingAs($this->user)->get(route('contacts.index', ['job_title' => 'Quality Manager']));
 
@@ -71,9 +77,10 @@ it('filters contacts by job title', function () {
 });
 
 it('filters contacts by job category', function () {
-    $company = Company::factory()->create();
-    Contact::factory()->count(2)->create(['company_id' => $company->id, 'job_title_category' => 'Quality']);
-    Contact::factory()->create(['company_id' => $company->id, 'job_title_category' => 'Sales']);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    Contact::factory()->count(2)->create(['office_id' => $office->id, 'job_title_category' => 'Quality']);
+    Contact::factory()->create(['office_id' => $office->id, 'job_title_category' => 'Sales']);
 
     $response = $this->actingAs($this->user)->get(route('contacts.index', ['job_title_category' => 'Quality']));
 
@@ -85,10 +92,11 @@ it('filters contacts by job category', function () {
 });
 
 it('filters contacts with emails', function () {
-    $company = Company::factory()->create();
-    Contact::factory()->count(2)->create(['company_id' => $company->id, 'email' => 'test@example.com']);
-    Contact::factory()->create(['company_id' => $company->id, 'email' => null]);
-    Contact::factory()->create(['company_id' => $company->id, 'email' => '']);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    Contact::factory()->count(2)->create(['office_id' => $office->id, 'email' => 'test@example.com']);
+    Contact::factory()->create(['office_id' => $office->id, 'email' => null]);
+    Contact::factory()->create(['office_id' => $office->id, 'email' => '']);
 
     $response = $this->actingAs($this->user)->get(route('contacts.index', ['has_email' => 'with']));
 
@@ -100,10 +108,11 @@ it('filters contacts with emails', function () {
 });
 
 it('filters contacts without emails', function () {
-    $company = Company::factory()->create();
-    Contact::factory()->count(2)->create(['company_id' => $company->id, 'email' => 'test@example.com']);
-    Contact::factory()->create(['company_id' => $company->id, 'email' => null]);
-    Contact::factory()->create(['company_id' => $company->id, 'email' => '']);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    Contact::factory()->count(2)->create(['office_id' => $office->id, 'email' => 'test@example.com']);
+    Contact::factory()->create(['office_id' => $office->id, 'email' => null]);
+    Contact::factory()->create(['office_id' => $office->id, 'email' => '']);
 
     $response = $this->actingAs($this->user)->get(route('contacts.index', ['has_email' => 'without']));
 
@@ -115,9 +124,10 @@ it('filters contacts without emails', function () {
 });
 
 it('passes job titles and job categories to the frontend', function () {
-    $company = Company::factory()->create();
-    Contact::factory()->create(['company_id' => $company->id, 'job_title' => 'Quality Manager', 'job_title_category' => 'Quality']);
-    Contact::factory()->create(['company_id' => $company->id, 'job_title' => 'Sales Rep', 'job_title_category' => 'Sales']);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    Contact::factory()->create(['office_id' => $office->id, 'job_title' => 'Quality Manager', 'job_title_category' => 'Quality']);
+    Contact::factory()->create(['office_id' => $office->id, 'job_title' => 'Sales Rep', 'job_title_category' => 'Sales']);
 
     $response = $this->actingAs($this->user)->get(route('contacts.index'));
 

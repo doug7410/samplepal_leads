@@ -1,107 +1,98 @@
 <?php
 
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
-it('can create a company with valid attributes', function () {
-    $company = Company::factory()->make();
+it('can create a territory with valid attributes', function () {
+    $territory = Territory::factory()->make();
 
-    expect($company)->toBeInstanceOf(Company::class)
-        ->and($company->company_name)->not->toBeEmpty()
-        ->and($company->manufacturer)->not->toBeEmpty();
+    expect($territory)->toBeInstanceOf(Territory::class)
+        ->and($territory->name)->not->toBeEmpty()
+        ->and($territory->manufacturer)->not->toBeEmpty();
 
-    $company->save();
+    $territory->save();
 
-    $this->assertDatabaseHas('companies', [
-        'id' => $company->id,
-        'company_name' => $company->company_name,
+    $this->assertDatabaseHas('territories', [
+        'id' => $territory->id,
+        'name' => $territory->name,
     ]);
 });
 
 it('can be created with mass assignment', function () {
     $attributes = [
+        'company_id' => \App\Models\Company::factory()->create()->id,
         'manufacturer' => 'Test Manufacturer',
-        'company_name' => 'Test Company',
-        'company_phone' => '555-1234',
-        'address_line_1' => '123 Test St',
-        'address_line_2' => 'Suite 100',
-        'city_or_region' => 'Testville',
-        'state' => 'TS',
-        'zip_code' => '12345',
-        'country' => 'Testland',
-        'email' => 'info@test.com',
+        'name' => 'Test Territory',
         'website' => 'https://test.com',
-        'contact_name' => 'Test Contact',
-        'contact_phone' => '555-5678',
-        'contact_email' => 'contact@test.com',
     ];
 
-    $company = Company::create($attributes);
+    $territory = Territory::create($attributes);
 
-    expect($company)->toBeInstanceOf(Company::class)
-        ->and($company->company_name)->toBe('Test Company')
-        ->and($company->manufacturer)->toBe('Test Manufacturer')
-        ->and($company->address_line_1)->toBe('123 Test St');
+    expect($territory)->toBeInstanceOf(Territory::class)
+        ->and($territory->name)->toBe('Test Territory')
+        ->and($territory->manufacturer)->toBe('Test Manufacturer')
+        ->and($territory->website)->toBe('https://test.com');
 
-    $this->assertDatabaseHas('companies', [
-        'id' => $company->id,
-        'company_name' => 'Test Company',
+    $this->assertDatabaseHas('territories', [
+        'id' => $territory->id,
+        'name' => 'Test Territory',
     ]);
 });
 
-it('has a one-to-many relationship with contacts', function () {
-    $company = Company::factory()->create();
-    $contact1 = Contact::factory()->create(['company_id' => $company->id]);
-    $contact2 = Contact::factory()->create(['company_id' => $company->id]);
+it('has contacts through offices', function () {
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    $contact1 = Contact::factory()->create(['office_id' => $office->id]);
+    $contact2 = Contact::factory()->create(['office_id' => $office->id]);
 
-    expect($company->contacts)->toHaveCount(2)
-        ->and($company->contacts->contains($contact1))->toBeTrue()
-        ->and($company->contacts->contains($contact2))->toBeTrue();
+    expect($territory->contacts)->toHaveCount(2)
+        ->and($territory->contacts->contains($contact1))->toBeTrue()
+        ->and($territory->contacts->contains($contact2))->toBeTrue();
 });
 
 it('casts timestamps to datetime', function () {
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
 
-    expect($company->created_at)->toBeInstanceOf(\Illuminate\Support\Carbon::class)
-        ->and($company->updated_at)->toBeInstanceOf(\Illuminate\Support\Carbon::class);
+    expect($territory->created_at)->toBeInstanceOf(\Illuminate\Support\Carbon::class)
+        ->and($territory->updated_at)->toBeInstanceOf(\Illuminate\Support\Carbon::class);
 });
 
-it('can update company attributes', function () {
-    $company = Company::factory()->create();
+it('can update territory attributes', function () {
+    $territory = Territory::factory()->create();
 
-    $company->update([
-        'company_name' => 'Updated Company',
-        'email' => 'updated@example.com',
+    $territory->update([
+        'name' => 'Updated Territory',
+        'website' => 'https://updated.com',
     ]);
 
-    $company->refresh();
+    $territory->refresh();
 
-    expect($company->company_name)->toBe('Updated Company')
-        ->and($company->email)->toBe('updated@example.com');
+    expect($territory->name)->toBe('Updated Territory')
+        ->and($territory->website)->toBe('https://updated.com');
 
-    $this->assertDatabaseHas('companies', [
-        'id' => $company->id,
-        'company_name' => 'Updated Company',
-        'email' => 'updated@example.com',
+    $this->assertDatabaseHas('territories', [
+        'id' => $territory->id,
+        'name' => 'Updated Territory',
+        'website' => 'https://updated.com',
     ]);
 });
 
 it('can be filtered by manufacturer', function () {
-    // Create companies with different manufacturers
-    Company::factory()->create(['manufacturer' => 'Acuity']);
-    Company::factory()->create(['manufacturer' => 'Cooper']);
-    Company::factory()->create(['manufacturer' => 'Signify']);
-    Company::factory()->create(['manufacturer' => 'Other']);
+    Territory::factory()->create(['manufacturer' => 'Acuity']);
+    Territory::factory()->create(['manufacturer' => 'Cooper']);
+    Territory::factory()->create(['manufacturer' => 'Signify']);
+    Territory::factory()->create(['manufacturer' => 'Other']);
 
-    $acuityCompanies = Company::where('manufacturer', 'Acuity')->get();
-    $cooperCompanies = Company::where('manufacturer', 'Cooper')->get();
+    $acuityTerritories = Territory::where('manufacturer', 'Acuity')->get();
+    $cooperTerritories = Territory::where('manufacturer', 'Cooper')->get();
 
-    expect($acuityCompanies)->toHaveCount(1)
-        ->and($acuityCompanies->first()->manufacturer)->toBe('Acuity')
-        ->and($cooperCompanies)->toHaveCount(1)
-        ->and($cooperCompanies->first()->manufacturer)->toBe('Cooper');
+    expect($acuityTerritories)->toHaveCount(1)
+        ->and($acuityTerritories->first()->manufacturer)->toBe('Acuity')
+        ->and($cooperTerritories)->toHaveCount(1)
+        ->and($cooperTerritories->first()->manufacturer)->toBe('Cooper');
 });

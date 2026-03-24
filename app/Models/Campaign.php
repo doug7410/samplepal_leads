@@ -121,12 +121,9 @@ class Campaign extends Model
         return $this->segments()->exists();
     }
 
-    /**
-     * Get the companies associated with this campaign.
-     */
-    public function companies(): BelongsToMany
+    public function territories(): BelongsToMany
     {
-        return $this->belongsToMany(Company::class, 'campaign_companies')
+        return $this->belongsToMany(Territory::class, 'campaign_territories')
             ->withTimestamps();
     }
 

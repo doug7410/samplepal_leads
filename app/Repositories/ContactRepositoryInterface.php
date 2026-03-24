@@ -7,9 +7,9 @@ use Illuminate\Support\Collection;
 interface ContactRepositoryInterface extends RepositoryInterface
 {
     /**
-     * Find contacts by company
+     * Find contacts by territory
      */
-    public function findByCompany(int $companyId): Collection;
+    public function findByTerritory(int $territoryId): Collection;
 
     /**
      * Find contacts by filter criteria

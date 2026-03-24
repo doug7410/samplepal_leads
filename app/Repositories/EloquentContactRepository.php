@@ -16,11 +16,13 @@ class EloquentContactRepository extends EloquentRepository implements ContactRep
     }
 
     /**
-     * Find contacts by company
+     * Find contacts by territory
      */
-    public function findByCompany(int $companyId): Collection
+    public function findByTerritory(int $territoryId): Collection
     {
-        return $this->model->where('company_id', $companyId)->get();
+        $officeIds = \App\Models\Office::where('territory_id', $territoryId)->pluck('id');
+
+        return $this->model->whereIn('office_id', $officeIds)->get();
     }
 
     /**
@@ -30,9 +32,10 @@ class EloquentContactRepository extends EloquentRepository implements ContactRep
     {
         $query = $this->model->newQuery();
 
-        // Handle company filter
-        if (isset($filters['company_id'])) {
-            $query->where('company_id', $filters['company_id']);
+        // Handle territory filter
+        if (isset($filters['territory_id'])) {
+            $officeIds = \App\Models\Office::where('territory_id', $filters['territory_id'])->pluck('id');
+            $query->whereIn('office_id', $officeIds);
         }
 
         // Handle state filter
@@ -62,7 +65,7 @@ class EloquentContactRepository extends EloquentRepository implements ContactRep
 
         // Handle manufacturer filter
         if (isset($filters['manufacturer'])) {
-            $query->whereHas('company', function ($q) use ($filters) {
+            $query->whereHas('office.territory', function ($q) use ($filters) {
                 $q->where('manufacturer', $filters['manufacturer']);
             });
         }

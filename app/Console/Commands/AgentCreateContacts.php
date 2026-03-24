@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Jobs\CreateContactsForCompany;
-use App\Models\Company;
+use App\Jobs\CreateContactsForTerritory;
+use App\Models\Territory;
 use Illuminate\Console\Command;
 
 class AgentCreateContacts extends Command
@@ -13,21 +13,21 @@ class AgentCreateContacts extends Command
      *
      * @var string
      */
-    protected $signature = 'app:agent-create-contacts {--limit=10 : Number of companies to process}';
+    protected $signature = 'app:agent-create-contacts {--limit=10 : Number of territories to process}';
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Create contacts for companies using AI research (queued)';
+    protected $description = 'Create contacts for territories using AI research (queued)';
 
     public function handle(): void
     {
         $limit = (int) $this->option('limit');
-        $this->info("Dispatching jobs for up to {$limit} companies...");
+        $this->info("Dispatching jobs for up to {$limit} territories...");
 
-        $companies = Company::with('contacts')
+        $territories = Territory::with('contacts')
             ->whereNotNull('website')
             ->where('website', '!=', '')
             ->whereDoesntHave('contacts')
@@ -35,9 +35,9 @@ class AgentCreateContacts extends Command
 
         $count = 0;
 
-        foreach ($companies as $company) {
-            $this->info("Queuing job for company: {$company->company_name} ({$company->website})");
-            CreateContactsForCompany::dispatch($company);
+        foreach ($territories as $territory) {
+            $this->info("Queuing job for territory: {$territory->name} ({$territory->website})");
+            CreateContactsForTerritory::dispatch($territory);
             $count++;
         }
 

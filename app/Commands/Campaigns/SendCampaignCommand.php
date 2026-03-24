@@ -34,7 +34,7 @@ class SendCampaignCommand extends CampaignCommand
 
         if ($result) {
             if ($this->campaign->type === Campaign::TYPE_COMPANY) {
-                $this->campaignService->processCompanyCampaign($this->campaign);
+                $this->campaignService->processTerritoryCampaign($this->campaign);
             } else {
                 ProcessCampaignJob::dispatch($this->campaign);
             }

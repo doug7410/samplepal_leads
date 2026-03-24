@@ -56,11 +56,11 @@ class DraftCampaignState extends AbstractCampaignState
     public function send(Campaign $campaign): bool
     {
         try {
-            // For company campaigns, check if there are companies
+            // For company campaigns, check if there are territories
             if ($campaign->type === Campaign::TYPE_COMPANY) {
-                $companyCount = $campaign->companies()->count();
-                if ($companyCount === 0) {
-                    Log::error('Cannot send company campaign with no companies');
+                $territoryCount = $campaign->territories()->count();
+                if ($territoryCount === 0) {
+                    Log::error('Cannot send company campaign with no territories');
 
                     return false;
                 }
@@ -69,7 +69,7 @@ class DraftCampaignState extends AbstractCampaignState
                 $campaign->status = Campaign::STATUS_IN_PROGRESS;
                 $campaign->save();
 
-                Log::info("Company campaign #{$campaign->id} started with {$companyCount} companies");
+                Log::info("Company campaign #{$campaign->id} started with {$territoryCount} territories");
 
                 return true;
             }

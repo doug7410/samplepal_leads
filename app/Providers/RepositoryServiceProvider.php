@@ -3,14 +3,14 @@
 namespace App\Providers;
 
 use App\Models\Campaign;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Territory;
 use App\Repositories\CampaignRepositoryInterface;
-use App\Repositories\CompanyRepositoryInterface;
 use App\Repositories\ContactRepositoryInterface;
 use App\Repositories\EloquentCampaignRepository;
-use App\Repositories\EloquentCompanyRepository;
 use App\Repositories\EloquentContactRepository;
+use App\Repositories\EloquentTerritoryRepository;
+use App\Repositories\TerritoryRepositoryInterface;
 use Illuminate\Support\ServiceProvider;
 
 class RepositoryServiceProvider extends ServiceProvider
@@ -20,9 +20,9 @@ class RepositoryServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Bind Company repository
-        $this->app->bind(CompanyRepositoryInterface::class, function () {
-            return new EloquentCompanyRepository(new Company);
+        // Bind Territory repository
+        $this->app->bind(TerritoryRepositoryInterface::class, function () {
+            return new EloquentTerritoryRepository(new Territory);
         });
 
         // Bind Contact repository

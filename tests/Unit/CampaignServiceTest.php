@@ -3,8 +3,9 @@
 use App\Enums\DealStatus;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use App\Models\User;
 use App\Services\CampaignService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -83,32 +84,31 @@ it('can delete a campaign', function () {
 it('can add contacts to a campaign based on filter criteria', function () {
     $campaign = Campaign::factory()->create();
 
-    // Create companies with different manufacturers
-    $acuityCompany = Company::factory()->create(['manufacturer' => 'Acuity']);
-    $cooperCompany = Company::factory()->create(['manufacturer' => 'Cooper']);
+    $acuityTerritory = Territory::factory()->create(['manufacturer' => 'Acuity']);
+    $cooperTerritory = Territory::factory()->create(['manufacturer' => 'Cooper']);
+    $acuityOffice = Office::factory()->create(['territory_id' => $acuityTerritory->id]);
+    $cooperOffice = Office::factory()->create(['territory_id' => $cooperTerritory->id]);
 
-    // Create contacts for each company with different relevance scores
     Contact::factory()->create([
-        'company_id' => $acuityCompany->id,
+        'office_id' => $acuityOffice->id,
         'relevance_score' => 8,
         'deal_status' => DealStatus::Contacted,
     ]);
 
     Contact::factory()->create([
-        'company_id' => $acuityCompany->id,
+        'office_id' => $acuityOffice->id,
         'relevance_score' => 3,
         'deal_status' => DealStatus::None,
     ]);
 
     Contact::factory()->create([
-        'company_id' => $cooperCompany->id,
+        'office_id' => $cooperOffice->id,
         'relevance_score' => 9,
         'deal_status' => DealStatus::Responded,
     ]);
 
-    // Filter for Acuity contacts with relevance score >= 5, excluding 'none'
     $filterCriteria = [
-        'company_id' => $acuityCompany->id,
+        'territory_id' => $acuityTerritory->id,
         'relevance_min' => 5,
         'exclude_deal_status' => [DealStatus::None->value],
     ];
@@ -120,9 +120,8 @@ it('can add contacts to a campaign based on filter criteria', function () {
     $campaign->refresh();
     expect($campaign->contacts)->toHaveCount(1)
         ->and($campaign->contacts->first()->relevance_score)->toBe(8)
-        ->and($campaign->contacts->first()->company_id)->toBe($acuityCompany->id);
+        ->and($campaign->contacts->first()->office_id)->toBe($acuityOffice->id);
 
-    // Check campaign_contacts pivot record
     $this->assertDatabaseHas('campaign_contacts', [
         'campaign_id' => $campaign->id,
         'contact_id' => $campaign->contacts->first()->id,
@@ -132,11 +131,12 @@ it('can add contacts to a campaign based on filter criteria', function () {
 
 it('excludes contacts by deal status using exclude_deal_status filter', function () {
     $campaign = Campaign::factory()->create();
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
 
-    $contacted = Contact::factory()->create(['company_id' => $company->id, 'deal_status' => DealStatus::Contacted]);
-    $closedWon = Contact::factory()->create(['company_id' => $company->id, 'deal_status' => DealStatus::ClosedWon]);
-    $none = Contact::factory()->create(['company_id' => $company->id, 'deal_status' => DealStatus::None]);
+    $contacted = Contact::factory()->create(['office_id' => $office->id, 'deal_status' => DealStatus::Contacted]);
+    $closedWon = Contact::factory()->create(['office_id' => $office->id, 'deal_status' => DealStatus::ClosedWon]);
+    $none = Contact::factory()->create(['office_id' => $office->id, 'deal_status' => DealStatus::None]);
 
     $filterCriteria = [
         'exclude_deal_status' => [DealStatus::ClosedWon->value],
@@ -169,7 +169,6 @@ it('can add specific contacts to a campaign', function () {
         ->and($campaign->contacts->pluck('id')->toArray())->toContain($contact1->id, $contact3->id)
         ->and($campaign->contacts->pluck('id')->toArray())->not->toContain($contact2->id);
 
-    // Check campaign_contacts pivot records
     $this->assertDatabaseHas('campaign_contacts', [
         'campaign_id' => $campaign->id,
         'contact_id' => $contact1->id,
@@ -189,13 +188,11 @@ it('can remove contacts from a campaign', function () {
     $contact2 = Contact::factory()->create(['deal_status' => DealStatus::None, 'has_unsubscribed' => false]);
     $contact3 = Contact::factory()->create(['deal_status' => DealStatus::None, 'has_unsubscribed' => false]);
 
-    // Add all contacts
     $this->campaignService->addContacts($campaign, [$contact1->id, $contact2->id, $contact3->id]);
 
     $campaign->refresh();
     expect($campaign->contacts)->toHaveCount(3);
 
-    // Remove two contacts
     $removedCount = $this->campaignService->removeContacts($campaign, [$contact1->id, $contact3->id]);
 
     expect($removedCount)->toBe(2);
@@ -204,7 +201,6 @@ it('can remove contacts from a campaign', function () {
     expect($campaign->contacts)->toHaveCount(1)
         ->and($campaign->contacts->first()->id)->toBe($contact2->id);
 
-    // Check campaign_contacts pivot records
     $this->assertDatabaseMissing('campaign_contacts', [
         'campaign_id' => $campaign->id,
         'contact_id' => $contact1->id,
@@ -241,10 +237,8 @@ it('can update campaign status', function () {
 it('can calculate campaign statistics', function () {
     $campaign = Campaign::factory()->create();
 
-    // Create 10 contacts
     $contacts = Contact::factory()->count(10)->create();
 
-    // Add all contacts to the campaign with different statuses
     CampaignContact::create(['campaign_id' => $campaign->id, 'contact_id' => $contacts[0]->id, 'status' => 'pending']);
     CampaignContact::create(['campaign_id' => $campaign->id, 'contact_id' => $contacts[1]->id, 'status' => 'processing']);
     CampaignContact::create(['campaign_id' => $campaign->id, 'contact_id' => $contacts[2]->id, 'status' => 'sent']);
@@ -270,8 +264,8 @@ it('can calculate campaign statistics', function () {
         ->and($stats['statuses']['responded'])->toBe(1)
         ->and($stats['statuses']['failed'])->toBe(1)
         ->and($stats['rates'])->toBeArray()
-        ->and($stats['rates']['delivery'])->toBe(60.0) // 6 delivered (2 delivered + 2 opened + 1 clicked + 1 responded) out of 10 total
-        ->and($stats['rates']['open'])->toBe(33.33) // 2 opened out of 6 delivered
-        ->and($stats['rates']['click'])->toBe(16.67) // 1 clicked out of 6 delivered
-        ->and($stats['rates']['response'])->toBe(16.67); // 1 responded out of 6 delivered
+        ->and($stats['rates']['delivery'])->toBe(60.0)
+        ->and($stats['rates']['open'])->toBe(33.33)
+        ->and($stats['rates']['click'])->toBe(16.67)
+        ->and($stats['rates']['response'])->toBe(16.67);
 });

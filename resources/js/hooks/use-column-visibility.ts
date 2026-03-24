@@ -19,7 +19,13 @@ export function useColumnVisibility({ storageKey, columns }: UseColumnVisibility
         const stored = localStorage.getItem(storageKey);
         if (stored) {
             try {
-                return new Set(JSON.parse(stored) as string[]);
+                const savedKeys = new Set(JSON.parse(stored) as string[]);
+                for (const col of columns) {
+                    if (!savedKeys.has(col.key) && col.defaultVisible !== false) {
+                        savedKeys.add(col.key);
+                    }
+                }
+                return savedKeys;
             } catch {
                 // fall through to defaults
             }

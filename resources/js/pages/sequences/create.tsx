@@ -5,13 +5,13 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import WysiwygEditor from '@/components/wysiwyg-editor';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type Company, type Contact } from '@/types';
+import { type BreadcrumbItem, type Contact, type Territory } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { ChevronLeft, GripVertical, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 interface SequenceCreateProps {
-    companies: Company[];
+    territories: Territory[];
     contacts: Contact[];
 }
 
@@ -29,7 +29,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Create Sequence', href: '/sequences/create' },
 ];
 
-export default function SequenceCreate({ companies, contacts }: SequenceCreateProps) {
+export default function SequenceCreate({ territories, contacts }: SequenceCreateProps) {
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [steps, setSteps] = useState<StepData[]>([{ name: 'Step 1', subject: '', content: '', delay_days: 0, send_time: '' }]);

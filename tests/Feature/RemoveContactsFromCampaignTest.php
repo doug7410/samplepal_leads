@@ -2,14 +2,16 @@
 
 use App\Models\Campaign;
 use App\Models\CampaignContact;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use App\Models\User;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
-    $this->company = Company::factory()->create();
-    $this->contacts = Contact::factory()->count(3)->create(['company_id' => $this->company->id]);
+    $this->territory = Territory::factory()->create();
+    $this->office = Office::factory()->create(['territory_id' => $this->territory->id]);
+    $this->contacts = Contact::factory()->count(3)->create(['office_id' => $this->office->id]);
 });
 
 function createCampaignWithContacts(User $user, $contacts, string $status = Campaign::STATUS_DRAFT, array $contactStatuses = []): Campaign

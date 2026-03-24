@@ -2,22 +2,36 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ChampionAssessment;
 use App\Models\Company;
 use App\Models\Contact;
+use App\Models\ContactCategorization;
+use App\Models\Office;
+use App\Models\Territory;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class ContactController extends Controller
 {
-    /**
-     * Display a listing of all contacts.
-     */
     public function index(Request $request)
     {
-        $query = Contact::with(['company' => fn ($q) => $q->withTrashed()]);
+        $query = Contact::with([
+            'office' => fn ($q) => $q->withTrashed()->with(['territory' => fn ($tq) => $tq->withTrashed()->with('company')]),
+            'latestCategorization',
+            'latestChampionAssessment',
+        ]);
 
         if ($request->filled('company_id')) {
-            $query->where('company_id', $request->company_id);
+            $company = Company::find($request->company_id);
+            if ($company) {
+                $officeIds = Office::whereIn('territory_id', $company->territories()->pluck('id'))->pluck('id');
+                $query->whereIn('office_id', $officeIds);
+            }
+        }
+
+        if ($request->filled('territory_id')) {
+            $officeIds = Office::where('territory_id', $request->territory_id)->pluck('id');
+            $query->whereIn('office_id', $officeIds);
         }
 
         if ($request->filled('deal_status')) {
@@ -43,17 +57,20 @@ class ContactController extends Controller
         }
 
         $contacts = $query->get();
-        $companies = Company::orderBy('company_name')->get(['id', 'company_name']);
+        $companies = Company::orderBy('name')->get(['id', 'name']);
+        $territories = Territory::orderBy('name')->get(['id', 'name', 'company_id']);
         $jobTitles = Contact::whereNotNull('job_title')->where('job_title', '!=', '')->distinct()->orderBy('job_title')->pluck('job_title');
         $jobCategories = Contact::whereNotNull('job_title_category')->where('job_title_category', '!=', '')->distinct()->orderBy('job_title_category')->pluck('job_title_category');
 
         return Inertia::render('contacts/index', [
             'contacts' => $contacts,
             'companies' => $companies,
+            'territories' => $territories,
             'jobTitles' => $jobTitles,
             'jobCategories' => $jobCategories,
             'filters' => [
                 'company_id' => $request->company_id,
+                'territory_id' => $request->territory_id,
                 'deal_status' => $request->deal_status,
                 'job_title' => $request->job_title,
                 'job_title_category' => $request->job_title_category,
@@ -62,23 +79,17 @@ class ContactController extends Controller
         ]);
     }
 
-    /**
-     * Display a form to create a new contact for a company.
-     */
-    public function create($company_id)
+    public function create($office_id)
     {
-        $company = Company::findOrFail($company_id);
+        $office = Office::findOrFail($office_id);
 
         return Inertia::render('contacts/create', [
-            'company_id' => $company_id,
-            'company' => $company,
+            'office_id' => $office_id,
+            'office' => $office->load('territory.company'),
             'errors' => session()->get('errors') ? session()->get('errors')->getBag('default')->getMessages() : (object) [],
         ]);
     }
 
-    /**
-     * Toggle the has_been_contacted status for a contact.
-     */
     public function toggleContacted($id)
     {
         $contact = Contact::findOrFail($id);
@@ -88,13 +99,105 @@ class ContactController extends Controller
         return redirect()->back();
     }
 
-    /**
-     * Store a newly created contact in storage.
-     */
+    public function updateCategory(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'job_title_category' => 'nullable|string|in:Principal,Sales,Operations,Quotations,Project Manager,Other',
+            'reasoning' => 'nullable|string|max:1000',
+        ]);
+
+        $contact = Contact::findOrFail($id);
+        $oldCategory = $contact->job_title_category;
+        $newCategory = $validated['job_title_category'];
+
+        $contact->update([
+            'job_title_category' => $newCategory,
+            'categorization_approved' => true,
+        ]);
+
+        if ($oldCategory !== $newCategory) {
+            ContactCategorization::create([
+                'contact_id' => $contact->id,
+                'source' => 'human',
+                'old_category' => $oldCategory,
+                'new_category' => $newCategory,
+                'reasoning' => $validated['reasoning'] ?? null,
+            ]);
+        }
+
+        return redirect()->back();
+    }
+
+    public function toggleApproval($id)
+    {
+        $contact = Contact::findOrFail($id);
+        $contact->update(['categorization_approved' => ! $contact->categorization_approved]);
+
+        return redirect()->back();
+    }
+
+    public function updateCategorizationReason(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'reasoning' => 'required|string|max:1000',
+        ]);
+
+        $contact = Contact::findOrFail($id);
+
+        ContactCategorization::create([
+            'contact_id' => $contact->id,
+            'source' => 'human',
+            'old_category' => $contact->job_title_category,
+            'new_category' => $contact->job_title_category,
+            'reasoning' => $validated['reasoning'],
+        ]);
+
+        return redirect()->back();
+    }
+
+    public function updateChampionReason(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'reasoning' => 'required|string|max:1000',
+        ]);
+
+        $contact = Contact::findOrFail($id);
+
+        ChampionAssessment::create([
+            'contact_id' => $contact->id,
+            'is_champion' => $contact->is_champion,
+            'source' => 'human',
+            'reasoning' => $validated['reasoning'],
+        ]);
+
+        return redirect()->back();
+    }
+
+    public function toggleChampion(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'reasoning' => 'nullable|string|max:1000',
+        ]);
+
+        $contact = Contact::findOrFail($id);
+        $newStatus = ! $contact->is_champion;
+
+        $contact->update(['is_champion' => $newStatus]);
+
+        ChampionAssessment::create([
+            'contact_id' => $contact->id,
+            'is_champion' => $newStatus,
+            'source' => 'human',
+            'reasoning' => $validated['reasoning'] ?? null,
+        ]);
+
+        return redirect()->back();
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'company_id' => 'required|exists:companies,id',
+            'office_id' => 'required|exists:offices,id',
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
@@ -110,39 +213,55 @@ class ContactController extends Controller
             ->with('success', 'Contact created successfully.');
     }
 
-    /**
-     * Show the form for editing the specified contact.
-     */
     public function edit($id)
     {
-        $contact = Contact::with(['company' => fn ($q) => $q->withTrashed()])->findOrFail($id);
-        $companies = Company::orderBy('company_name')->get(['id', 'company_name']);
+        $contact = Contact::with([
+            'office' => fn ($q) => $q->withTrashed()->with(['territory' => fn ($tq) => $tq->withTrashed()->with('company')]),
+            'categorizations',
+        ])->findOrFail($id);
+        $offices = Office::with('territory')->orderBy('name')->get(['id', 'name', 'territory_id']);
 
         return Inertia::render('contacts/edit', [
             'contact' => $contact,
-            'companies' => $companies,
+            'offices' => $offices,
             'errors' => session()->get('errors') ? session()->get('errors')->getBag('default')->getMessages() : (object) [],
         ]);
     }
 
-    /**
-     * Update the specified contact in storage.
-     */
     public function update(Request $request, $id)
     {
         $contact = Contact::findOrFail($id);
 
         $validated = $request->validate([
-            'company_id' => 'required|exists:companies,id',
+            'office_id' => 'required|exists:offices,id',
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
             'phone' => 'nullable|string|max:255',
             'job_title' => 'nullable|string|max:255',
-            'job_title_category' => 'nullable|string|in:Principal,Sales,Operations,Project Manager,Other',
+            'job_title_category' => 'nullable|string|in:Principal,Sales,Operations,Quotations,Project Manager,Other',
+            'categorization_approved' => 'boolean',
             'has_been_contacted' => 'boolean',
             'notes' => 'nullable|string',
+            'categorization_reasoning' => 'nullable|string|max:1000',
         ]);
+
+        $oldCategory = $contact->job_title_category;
+        $newCategory = $validated['job_title_category'] ?? null;
+        $reasoning = $validated['categorization_reasoning'] ?? null;
+        unset($validated['categorization_reasoning']);
+
+        if ($oldCategory !== $newCategory) {
+            $validated['categorization_approved'] = true;
+
+            ContactCategorization::create([
+                'contact_id' => $contact->id,
+                'source' => 'human',
+                'old_category' => $oldCategory,
+                'new_category' => $newCategory,
+                'reasoning' => $reasoning,
+            ]);
+        }
 
         $contact->update($validated);
 
@@ -150,17 +269,12 @@ class ContactController extends Controller
             ->with('success', 'Contact updated successfully.');
     }
 
-    /**
-     * Remove the specified contact from storage.
-     */
     public function destroy($id)
     {
         $contact = Contact::findOrFail($id);
-        $companyId = $contact->company_id;
-
         $contact->delete();
 
-        return redirect()->route('contacts.index', ['company_id' => $companyId])
+        return redirect()->route('contacts.index')
             ->with('success', 'Contact deleted successfully.');
     }
 }

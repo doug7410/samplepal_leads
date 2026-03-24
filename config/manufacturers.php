@@ -226,8 +226,8 @@ return [
 
     'field_mapping' => [
         'signify' => [
-            'Name' => 'company_name',
-            'PhoneNumber' => 'company_phone',
+            'Name' => 'name',
+            'PhoneNumber' => 'phone',
             'Address1' => 'address_line_1',
             'Address2' => 'address_line_2',
             'PostCode' => 'zip_code',
@@ -240,8 +240,8 @@ return [
             'MobileNumber' => 'contact_phone',
         ],
         'cooper' => [
-            'Name' => 'company_name',
-            'PhoneNumber' => 'company_phone',
+            'Name' => 'name',
+            'PhoneNumber' => 'phone',
             'Address1' => 'address_line_1',
             'Address2' => 'address_line_2',
             'PostCode' => 'zip_code',
@@ -254,8 +254,8 @@ return [
             'MobileNumber' => 'contact_phone',
         ],
         'acuity' => [
-            'Business' => 'company_name',
-            'Phone' => 'company_phone',
+            'Business' => 'name',
+            'Phone' => 'phone',
             'AddressLine1' => 'address_line_1',
             'AddressLine2' => 'address_line_2',
             'PostalCode' => 'zip_code',

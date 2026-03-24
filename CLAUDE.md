@@ -33,15 +33,46 @@ SamplePal Leads is a lead management application for manufacturing companies. It
 - **UI Framework:** Tailwind CSS 4 with Radix UI components
 - **Page Rendering:** Inertia.js for server-side rendering
 
+## Data Hierarchy
+
+The app uses a 4-level hierarchy: **Company → Territory → Office → Contact**
+
+- **Company** — the parent organization/brand (e.g., the Borrelli family's lighting rep agency). Just a name and user_id.
+- **Territory** — a regional grouping operating under a specific brand name (e.g., "KSA Lighting"). Has name, manufacturer, website.
+- **Office** — a physical location within a territory (e.g., "Chicagoland", "Central Illinois Office"). Has address, phone, city, state, zip.
+- **Contact** — an individual person belonging to an office. Has job_title (exact from website) and job_title_category (internal: Principal, Sales, Operations, Project Manager, Other).
+
+Manufacturer's reps commonly operate under multiple brand names across geographic territories. A single company may have 1-4+ territories, and each territory may have 1+ offices.
+
+## Company Data Workflow
+
+Three skills manage the company data pipeline:
+
+1. **`/migrate-company {name}`** — Migrates a company from backup tables (`companies_backup`, `contacts_backup`) into the new hierarchy. Checks the company's website for territory listings, searches the backup for matches, and creates Company + Territories + Contacts. For multi-territory companies, the Company name is all territory names concatenated alphabetically with ` - ` separators.
+
+2. **`/enrich-company {id}`** — Scrapes territory websites for ALL employees and adds them as contacts with exact job titles from the website. Compares against existing contacts to avoid duplicates. Guesses emails based on domain patterns. Leaves `job_title_category` null.
+
+3. **`/categorize-contacts {company_id}`** — Assigns internal `job_title_category` (Principal, Sales, Operations, Project Manager, Other) based on raw job titles. Presents categorization to the user for review before applying. Categories are used for campaign targeting.
+
+## Research & Domain Knowledge
+
+The `research/` directory contains living documents about how lighting rep agencies work, role categorization, and sample management. These are used to inform contact categorization and campaign targeting. Key files:
+
+- `research/lighting-agency-overview.md` — How lighting rep agencies are structured
+- `research/roles/` — Detailed breakdown of each role category (Principal, Sales, Operations, PM, Other)
+- `research/sample-management.md` — The sample lifecycle and who handles samples
+- `research/categorization-guide.md` — Classification rules + lessons learned from human corrections (update this when categories are corrected)
+
 ## Project Structure
 
-- **Models:** `app/Models/` contains Company, Contact, and User models
+- **Models:** `app/Models/` contains Company, Territory, Office, Contact, Campaign, ContactCategorization, and User models
 - **Controllers:** `app/Http/Controllers/` handles business logic
 - **React Components:** `resources/js/components/` contains reusable UI components
 - **Pages:** `resources/js/pages/` contains page components rendered by Inertia
 - **Routes:** `routes/` defines backend API and web routes
 - **Middleware:** `app/Http/Middleware/` contains request middleware
 - **Prompts:** `app/Prompts/` contains text templates for AI prompts
+- **Skills:** `.claude/skills/` contains Claude Code skills for data workflows
 
 ## Development Workflow
 

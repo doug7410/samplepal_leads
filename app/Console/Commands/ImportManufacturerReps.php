@@ -20,7 +20,7 @@ class ImportManufacturerReps extends Command
      *
      * @var string
      */
-    protected $description = 'Import companies from a specific manufacturer';
+    protected $description = 'Import territories from a specific manufacturer';
 
     /**
      * Execute the console command.
@@ -28,32 +28,28 @@ class ImportManufacturerReps extends Command
     public function handle(ManufacturersService $manufacturersService): int
     {
         $manufacturerName = $this->argument('manufacturer');
-        $this->info("Importing companies from manufacturer: {$manufacturerName}");
+        $this->info("Importing territories from manufacturer: {$manufacturerName}");
 
         try {
-            // Get the manufacturer representatives
             $this->info("Collecting representatives from {$manufacturerName}...");
             $representatives = $manufacturersService->getManufacturerReps($manufacturerName);
 
             $this->info('Found '.$representatives->count().' representatives.');
 
-            // Save the representatives to the database
             $this->info('Saving representatives to the database...');
-            $savedCompanies = $manufacturersService->saveRepresentatives($representatives);
+            $savedTerritories = $manufacturersService->saveRepresentatives($representatives);
 
-            // Output success message
             $this->newLine();
-            $this->info("Successfully imported {$savedCompanies->count()} companies from {$manufacturerName}.");
+            $this->info("Successfully imported {$savedTerritories->count()} territories from {$manufacturerName}.");
 
-            // List the imported companies
             $this->table(
                 ['Company Name', 'Phone', 'Email', 'Location'],
-                $savedCompanies->map(function ($company) {
+                $savedTerritories->map(function ($territory) {
                     return [
-                        'name' => $company->company_name,
-                        'phone' => $company->company_phone,
-                        'email' => $company->email,
-                        'location' => "{$company->city_or_region}, {$company->state}",
+                        'name' => $territory->name,
+                        'phone' => $territory->phone,
+                        'email' => $territory->email,
+                        'location' => "{$territory->city_or_region}, {$territory->state}",
                     ];
                 })
             );

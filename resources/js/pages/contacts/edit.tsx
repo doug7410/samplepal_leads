@@ -10,14 +10,21 @@ import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { FormEvent, useState } from 'react';
 
-interface Company {
+interface Territory {
     id: number;
-    company_name: string;
+    name: string;
+}
+
+interface Office {
+    id: number;
+    name: string | null;
+    territory_id: number;
+    territory?: Territory;
 }
 
 interface Contact {
     id: number;
-    company_id: number;
+    office_id: number;
     first_name: string;
     last_name: string;
     email: string | null;
@@ -26,32 +33,32 @@ interface Contact {
     job_title_category: 'Principal' | 'Sales' | 'Operations' | 'Project Manager' | 'Other' | null;
     has_been_contacted: boolean;
     notes: string | null;
-    company: Company;
+    office: Office;
 }
 
 interface ContactEditProps {
     contact: Contact;
-    companies: Company[];
+    offices: Office[];
     errors?: Record<string, string>;
 }
 
-export default function ContactEdit({ contact, companies, errors = {} }: ContactEditProps) {
-    // Use React's useState instead of Inertia's useForm
+export default function ContactEdit({ contact, offices, errors = {} }: ContactEditProps) {
     const [formData, setFormData] = useState({
-        company_id: contact.company_id,
+        office_id: contact.office_id,
         first_name: contact.first_name,
         last_name: contact.last_name,
         email: contact.email || '',
         phone: contact.phone || '',
         job_title: contact.job_title || '',
         job_title_category: contact.job_title_category || '',
+        categorization_approved: contact.categorization_approved,
         has_been_contacted: contact.has_been_contacted,
         notes: contact.notes || '',
+        categorization_reasoning: '',
     });
 
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Handle text input changes
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
         setFormData((prev) => ({
@@ -60,7 +67,6 @@ export default function ContactEdit({ contact, companies, errors = {} }: Contact
         }));
     };
 
-    // Handle checkbox changes
     const handleCheckboxChange = (checked: boolean) => {
         setFormData((prev) => ({
             ...prev,
@@ -68,15 +74,13 @@ export default function ContactEdit({ contact, companies, errors = {} }: Contact
         }));
     };
 
-    // Handle company select changes
-    const handleCompanyChange = (value: string) => {
+    const handleOfficeChange = (value: string) => {
         setFormData((prev) => ({
             ...prev,
-            company_id: parseInt(value, 10),
+            office_id: parseInt(value, 10),
         }));
     };
 
-    // Handle form submission with Inertia
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
@@ -116,20 +120,20 @@ export default function ContactEdit({ contact, companies, errors = {} }: Contact
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                             <div className="space-y-2 md:col-span-2">
-                                <Label htmlFor="company_id">Company</Label>
-                                <Select value={formData.company_id.toString()} onValueChange={handleCompanyChange}>
-                                    <SelectTrigger id="company_id">
-                                        <SelectValue placeholder="Select company" />
+                                <Label htmlFor="office_id">Office</Label>
+                                <Select value={formData.office_id.toString()} onValueChange={handleOfficeChange}>
+                                    <SelectTrigger id="office_id">
+                                        <SelectValue placeholder="Select office" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {companies.map((company) => (
-                                            <SelectItem key={company.id} value={company.id.toString()}>
-                                                {company.company_name}
+                                        {offices.map((office) => (
+                                            <SelectItem key={office.id} value={office.id.toString()}>
+                                                {office.name || office.territory?.name || `Office #${office.id}`}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                {errors.company_id && <p className="text-sm text-red-500">{errors.company_id}</p>}
+                                {errors.office_id && <p className="text-sm text-red-500">{errors.office_id}</p>}
                             </div>
 
                             <div className="space-y-2">
@@ -173,9 +177,7 @@ export default function ContactEdit({ contact, companies, errors = {} }: Contact
                                 <Label htmlFor="job_title_category">Job Category</Label>
                                 <Select
                                     value={formData.job_title_category || 'none'}
-                                    onValueChange={(value) =>
-                                        setFormData((prev) => ({ ...prev, job_title_category: value === 'none' ? '' : value }))
-                                    }
+                                    onValueChange={(value) => setFormData((prev) => ({ ...prev, job_title_category: value === 'none' ? '' : value }))}
                                 >
                                     <SelectTrigger id="job_title_category">
                                         <SelectValue placeholder="Select category" />
@@ -185,6 +187,7 @@ export default function ContactEdit({ contact, companies, errors = {} }: Contact
                                         <SelectItem value="Principal">Principal</SelectItem>
                                         <SelectItem value="Sales">Sales</SelectItem>
                                         <SelectItem value="Operations">Operations</SelectItem>
+                                        <SelectItem value="Quotations">Quotations</SelectItem>
                                         <SelectItem value="Project Manager">Project Manager</SelectItem>
                                         <SelectItem value="Other">Other</SelectItem>
                                     </SelectContent>
@@ -192,11 +195,34 @@ export default function ContactEdit({ contact, companies, errors = {} }: Contact
                                 {errors.job_title_category && <p className="text-sm text-red-500">{errors.job_title_category}</p>}
                             </div>
 
+                            {formData.job_title_category !== (contact.job_title_category || '') && (
+                                <div className="space-y-2 md:col-span-2">
+                                    <Label htmlFor="categorization_reasoning">Reason for Category Change</Label>
+                                    <Input
+                                        id="categorization_reasoning"
+                                        name="categorization_reasoning"
+                                        value={formData.categorization_reasoning}
+                                        onChange={handleInputChange}
+                                        placeholder="Why is this the correct category?"
+                                    />
+                                </div>
+                            )}
+
+                            <div className="flex items-center space-x-2 md:col-span-2">
+                                <Checkbox
+                                    id="categorization_approved"
+                                    checked={formData.categorization_approved}
+                                    onCheckedChange={(checked: boolean) => setFormData((prev) => ({ ...prev, categorization_approved: checked }))}
+                                />
+                                <Label htmlFor="categorization_approved" className="cursor-pointer">
+                                    Categorization approved
+                                </Label>
+                            </div>
+
                             <div className="md:col-span-2">
                                 <NotesField
                                     initialValue={formData.notes}
                                     onValueChange={(value) => {
-                                        // Only update form data on debounced change events
                                         setFormData((prev) => ({
                                             ...prev,
                                             notes: value,

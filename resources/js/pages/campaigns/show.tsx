@@ -188,12 +188,12 @@ export default function CampaignShow({ campaign, statistics, segmentStatistics }
                     bVal = (b.contact.email || '').toLowerCase();
                     break;
                 case 'company':
-                    aVal = (a.contact.company?.company_name || '').toLowerCase();
-                    bVal = (b.contact.company?.company_name || '').toLowerCase();
+                    aVal = (a.contact.office?.territory?.name || '').toLowerCase();
+                    bVal = (b.contact.office?.territory?.name || '').toLowerCase();
                     break;
                 case 'website':
-                    aVal = (a.contact.company?.website || '').toLowerCase();
-                    bVal = (b.contact.company?.website || '').toLowerCase();
+                    aVal = (a.contact.office?.territory?.website || '').toLowerCase();
+                    bVal = (b.contact.office?.territory?.website || '').toLowerCase();
                     break;
                 case 'job_title':
                     aVal = (a.contact.job_title || '').toLowerCase();
@@ -568,12 +568,12 @@ export default function CampaignShow({ campaign, statistics, segmentStatistics }
                             <h3 className="mb-2 text-sm font-medium text-gray-500">Recipients</h3>
                             <div className="flex items-center gap-2">
                                 <Users size={20} className="text-gray-500" />
-                                {campaign.type === 'company' && statistics.total === 0 && campaign.companies && campaign.companies.length > 0 ? (
+                                {campaign.type === 'company' && statistics.total === 0 && campaign.territories && campaign.territories.length > 0 ? (
                                     <div>
                                         <span className="text-xl font-semibold">0</span>
                                         <div className="mt-1 text-xs text-amber-600">Recipients will be processed when you send the campaign</div>
                                         <div className="mt-1 text-xs text-gray-500">
-                                            {campaign.companies.length} {campaign.companies.length === 1 ? 'company' : 'companies'} selected
+                                            {campaign.territories.length} {campaign.territories.length === 1 ? 'territory' : 'territories'} selected
                                         </div>
                                     </div>
                                 ) : (
@@ -946,18 +946,18 @@ export default function CampaignShow({ campaign, statistics, segmentStatistics }
                                         )}
                                         {isVisible('website') && (
                                             <td className="px-4 py-3 text-sm whitespace-nowrap">
-                                                {cc.contact.company?.website ? (
+                                                {cc.contact.office?.territory?.website ? (
                                                     <a
                                                         href={
-                                                            cc.contact.company.website.startsWith('http')
-                                                                ? cc.contact.company.website
-                                                                : `https://${cc.contact.company.website}`
+                                                            cc.contact.office.territory.website.startsWith('http')
+                                                                ? cc.contact.office.territory.website
+                                                                : `https://${cc.contact.office.territory.website}`
                                                         }
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         className="text-blue-600 hover:underline dark:text-blue-400"
                                                     >
-                                                        {cc.contact.company.website.replace(/^https?:\/\//, '')}
+                                                        {cc.contact.office.territory.website.replace(/^https?:\/\//, '')}
                                                     </a>
                                                 ) : (
                                                     '-'
@@ -967,14 +967,12 @@ export default function CampaignShow({ campaign, statistics, segmentStatistics }
                                         {isVisible('company') && (
                                             <td className="px-4 py-3 text-sm whitespace-nowrap">
                                                 <Link
-                                                    href={route('companies.index', { search: cc.contact.company?.company_name })}
+                                                    href={route('contacts.index', { territory_id: cc.contact.office?.territory?.id })}
                                                     className="text-blue-600 hover:underline dark:text-blue-400"
                                                 >
-                                                    {cc.contact.company?.company_name || '-'}
+                                                    {cc.contact.office?.territory?.name || '-'}
                                                 </Link>
-                                                {cc.contact.company?.deleted_at && (
-                                                    <Badge className="ml-1 bg-red-100 text-red-800">Deleted</Badge>
-                                                )}
+                                                {cc.contact.office?.deleted_at && <Badge className="ml-1 bg-red-100 text-red-800">Deleted</Badge>}
                                             </td>
                                         )}
                                         {isVisible('job_title') && (

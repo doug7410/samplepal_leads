@@ -3,8 +3,9 @@
 namespace Tests\Feature\Campaigns;
 
 use App\Models\Campaign;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use App\Models\User;
 use App\Services\MailServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -20,45 +21,37 @@ class CompanyCampaignEmailTest extends TestCase
     {
         parent::setUp();
 
-        // Prevent actual emails from being sent
         Mail::fake();
     }
 
     /** @test */
-    public function it_can_send_emails_to_all_contacts_in_a_company()
+    public function it_can_send_emails_to_all_contacts_in_a_territory()
     {
-        // Create a user
         $user = User::factory()->create();
 
-        // Create a company
-        $company = Company::factory()->create([
-            'user_id' => $user->id,
+        $territory = Territory::factory()->create([
+            'company_id' => \App\Models\Company::factory()->create(['user_id' => $user->id])->id,
         ]);
+        $office = Office::factory()->create(['territory_id' => $territory->id]);
 
-        // Create contacts for the company
         $contacts = Contact::factory()->count(3)->create([
-            'company_id' => $company->id,
+            'office_id' => $office->id,
             'user_id' => $user->id,
         ]);
 
-        // Create a campaign
         $campaign = Campaign::factory()->create([
             'user_id' => $user->id,
             'type' => Campaign::TYPE_COMPANY,
             'status' => Campaign::STATUS_IN_PROGRESS,
         ]);
 
-        // Associate the company with the campaign
-        $campaign->companies()->attach($company->id);
+        $campaign->territories()->attach($territory->id);
 
-        // Mock the mail service
         $mockMailService = new MockMailService;
         $this->app->instance(MailServiceInterface::class, $mockMailService);
 
-        // Send emails to the company
-        $result = $mockMailService->sendEmailToCompany($campaign, $company);
+        $result = $mockMailService->sendEmailToTerritory($campaign, $territory);
 
-        // Verify results
         $this->assertCount($contacts->count(), $result);
         foreach ($contacts as $contact) {
             $this->assertArrayHasKey($contact->id, $result);
@@ -67,78 +60,64 @@ class CompanyCampaignEmailTest extends TestCase
     }
 
     /** @test */
-    public function it_handles_empty_company_contacts_gracefully()
+    public function it_handles_empty_territory_contacts_gracefully()
     {
-        // Create a user
         $user = User::factory()->create();
 
-        // Create a company with no contacts
-        $company = Company::factory()->create([
-            'user_id' => $user->id,
+        $territory = Territory::factory()->create([
+            'company_id' => \App\Models\Company::factory()->create(['user_id' => $user->id])->id,
         ]);
 
-        // Create a campaign
         $campaign = Campaign::factory()->create([
             'user_id' => $user->id,
             'type' => Campaign::TYPE_COMPANY,
             'status' => Campaign::STATUS_IN_PROGRESS,
         ]);
 
-        // Associate the company with the campaign
-        $campaign->companies()->attach($company->id);
+        $campaign->territories()->attach($territory->id);
 
-        // Get the mail service
         $mailService = $this->app->make(MailServiceInterface::class);
 
-        // Send emails to the company (should return empty array)
-        $result = $mailService->sendEmailToCompany($campaign, $company);
+        $result = $mailService->sendEmailToTerritory($campaign, $territory);
 
-        // Verify results
         $this->assertEmpty($result);
     }
 
     /** @test */
     public function it_skips_contacts_without_email_addresses()
     {
-        // Create a user
         $user = User::factory()->create();
 
-        // Create a company
-        $company = Company::factory()->create([
-            'user_id' => $user->id,
+        $territory = Territory::factory()->create([
+            'company_id' => \App\Models\Company::factory()->create(['user_id' => $user->id])->id,
         ]);
+        $office = Office::factory()->create(['territory_id' => $territory->id]);
 
-        // Create contacts for the company, some with email and some without
         $contactWithEmail = Contact::factory()->create([
-            'company_id' => $company->id,
+            'office_id' => $office->id,
             'user_id' => $user->id,
             'email' => 'valid@example.com',
         ]);
 
         $contactWithoutEmail = Contact::factory()->create([
-            'company_id' => $company->id,
+            'office_id' => $office->id,
             'user_id' => $user->id,
             'email' => null,
         ]);
 
-        // Create a campaign
         $campaign = Campaign::factory()->create([
             'user_id' => $user->id,
             'type' => Campaign::TYPE_COMPANY,
             'status' => Campaign::STATUS_IN_PROGRESS,
         ]);
 
-        // Associate the company with the campaign
-        $campaign->companies()->attach($company->id);
+        $campaign->territories()->attach($territory->id);
 
-        // Mock the mail service
         $mockMailService = new MockMailService;
         $this->app->instance(MailServiceInterface::class, $mockMailService);
 
-        // Send emails to the company
-        $result = $mockMailService->sendEmailToCompany($campaign, $company);
+        $result = $mockMailService->sendEmailToTerritory($campaign, $territory);
 
-        // Verify results
         $this->assertCount(1, $result);
         $this->assertArrayHasKey($contactWithEmail->id, $result);
         $this->assertArrayNotHasKey($contactWithoutEmail->id, $result);

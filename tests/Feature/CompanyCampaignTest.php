@@ -3,8 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Campaign;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -14,48 +15,48 @@ class CompanyCampaignTest extends TestCase
     use RefreshDatabase;
 
     /** @test */
-    public function users_can_create_a_company_campaign()
+    public function users_can_create_a_territory_campaign()
     {
         $user = User::factory()->create();
-        $company = Company::factory()->create(['user_id' => $user->id]);
+        $territory = Territory::factory()->create(['company_id' => \App\Models\Company::factory()->create(['user_id' => $user->id])->id]);
 
         $response = $this->actingAs($user)->post(route('campaigns.store'), [
-            'name' => 'Test Company Campaign',
+            'name' => 'Test Territory Campaign',
             'subject' => 'Hello {{recipients}}',
-            'content' => '<p>Hello {{recipients}},</p><p>This is a company campaign test.</p>',
+            'content' => '<p>Hello {{recipients}},</p><p>This is a territory campaign test.</p>',
             'from_email' => 'test@example.com',
             'type' => 'company',
-            'company_ids' => [$company->id],
+            'territory_ids' => [$territory->id],
         ]);
 
         $response->assertRedirect();
         $response->assertSessionHas('success');
 
         $this->assertDatabaseHas('campaigns', [
-            'name' => 'Test Company Campaign',
+            'name' => 'Test Territory Campaign',
             'type' => 'company',
         ]);
 
-        $campaign = Campaign::where('name', 'Test Company Campaign')->first();
+        $campaign = Campaign::where('name', 'Test Territory Campaign')->first();
         $this->assertNotNull($campaign);
 
-        // Check that company was associated with campaign
-        $this->assertDatabaseHas('campaign_companies', [
+        $this->assertDatabaseHas('campaign_territories', [
             'campaign_id' => $campaign->id,
-            'company_id' => $company->id,
+            'territory_id' => $territory->id,
         ]);
     }
 
     /** @test */
-    public function company_campaigns_generate_recipient_lists_correctly()
+    public function territory_campaigns_generate_recipient_lists_correctly()
     {
         $user = User::factory()->create();
-        $company = Company::factory()->create(['user_id' => $user->id]);
+        $territory = Territory::factory()->create(['company_id' => \App\Models\Company::factory()->create(['user_id' => $user->id])->id]);
 
-        // Create contacts for the company
+        $office = Office::factory()->create(['territory_id' => $territory->id]);
+
         $doug = Contact::factory()->create([
             'user_id' => $user->id,
-            'company_id' => $company->id,
+            'office_id' => $office->id,
             'first_name' => 'Doug',
             'last_name' => 'Steinberg',
             'email' => 'doug@example.com',
@@ -63,98 +64,80 @@ class CompanyCampaignTest extends TestCase
 
         $angela = Contact::factory()->create([
             'user_id' => $user->id,
-            'company_id' => $company->id,
+            'office_id' => $office->id,
             'first_name' => 'Angela',
             'last_name' => 'Todd',
             'email' => 'angela@example.com',
         ]);
 
-        // Create campaign and associate company
         $campaign = Campaign::factory()->create([
             'user_id' => $user->id,
-            'name' => 'Company Campaign Test',
+            'name' => 'Territory Campaign Test',
             'subject' => 'Hello {{recipients}}',
             'content' => '<p>Hello {{recipients}},</p><p>This is a test.</p>',
             'type' => 'company',
         ]);
 
-        // Send the request to add company
-        $response = $this->actingAs($user)->post(route('campaigns.add-companies', $campaign), [
-            'company_ids' => [$company->id],
+        $response = $this->actingAs($user)->post(route('campaigns.add-territories', $campaign), [
+            'territory_ids' => [$territory->id],
         ]);
 
         $response->assertRedirect();
         $response->assertSessionHas('success');
 
-        // Now send the campaign
         $response = $this->actingAs($user)->post(route('campaigns.send', $campaign));
         $response->assertRedirect();
         $response->assertSessionHas('success');
 
-        // Verify the campaign status changed to in_progress
         $campaign->refresh();
         $this->assertEquals(Campaign::STATUS_IN_PROGRESS, $campaign->status);
 
-        // Verify the company is associated with the campaign
-        $this->assertDatabaseHas('campaign_companies', [
+        $this->assertDatabaseHas('campaign_territories', [
             'campaign_id' => $campaign->id,
-            'company_id' => $company->id,
+            'territory_id' => $territory->id,
         ]);
-
-        // We no longer create campaign contacts for company campaigns in advance
-        // Instead we directly process the company contacts when sending
     }
 
     /** @test */
-    public function company_campaign_processes_all_contacts_when_sent()
+    public function territory_campaign_processes_all_contacts_when_sent()
     {
         $this->withoutExceptionHandling();
 
         $user = User::factory()->create();
-        $company = Company::factory()->create(['user_id' => $user->id]);
+        $territory = Territory::factory()->create(['company_id' => \App\Models\Company::factory()->create(['user_id' => $user->id])->id]);
+        $office = Office::factory()->create(['territory_id' => $territory->id]);
 
-        // Create multiple contacts for the company
         $contacts = Contact::factory()->count(3)->create([
             'user_id' => $user->id,
-            'company_id' => $company->id,
+            'office_id' => $office->id,
         ]);
 
-        // Create a company campaign
         $campaign = Campaign::factory()->create([
             'user_id' => $user->id,
             'type' => 'company',
             'status' => Campaign::STATUS_DRAFT,
         ]);
 
-        // Associate company with campaign
-        $this->actingAs($user)->post(route('campaigns.add-companies', $campaign), [
-            'company_ids' => [$company->id],
+        $this->actingAs($user)->post(route('campaigns.add-territories', $campaign), [
+            'territory_ids' => [$territory->id],
         ]);
 
-        // Send the campaign
         $this->actingAs($user)->post(route('campaigns.send', $campaign));
 
-        // Refresh campaign from database
         $campaign->refresh();
 
-        // Assert campaign status is now in_progress
         $this->assertEquals(Campaign::STATUS_IN_PROGRESS, $campaign->status,
             "Campaign status should be in_progress, but got {$campaign->status}");
 
-        // We're no longer using campaign contacts for company campaigns, so we verify that:
-
-        // 1. The campaign is in in_progress state
         $this->assertEquals(Campaign::STATUS_IN_PROGRESS, $campaign->status);
 
-        // 2. The company is associated with the campaign
-        $this->assertDatabaseHas('campaign_companies', [
+        $this->assertDatabaseHas('campaign_territories', [
             'campaign_id' => $campaign->id,
-            'company_id' => $company->id,
+            'territory_id' => $territory->id,
         ]);
 
-        // 3. Each contact is part of the company
         foreach ($contacts as $contact) {
-            $this->assertEquals($company->id, $contact->company_id);
+            $this->assertEquals($office->id, $contact->office_id);
         }
     }
 }

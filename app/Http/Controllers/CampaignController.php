@@ -53,11 +53,11 @@ class CampaignController extends Controller
      */
     public function create(): Response
     {
-        $companies = \App\Models\Company::has('contacts')->orderBy('company_name')->get();
-        $contacts = \App\Models\Contact::with('company')->whereHas('company')->get();
+        $territories = \App\Models\Territory::has('offices.contacts')->orderBy('name')->get();
+        $contacts = \App\Models\Contact::with('office.territory')->whereHas('office')->get();
 
         return Inertia::render('campaigns/create', [
-            'companies' => $companies,
+            'territories' => $territories,
             'contacts' => $contacts,
         ]);
     }
@@ -77,7 +77,7 @@ class CampaignController extends Controller
             'reply_to' => 'nullable|email|max:255',
             'filter_criteria' => 'nullable|array',
             'contact_ids' => 'nullable|array',
-            'company_ids' => 'nullable|array',
+            'territory_ids' => 'nullable|array',
             'type' => 'nullable|string|in:contact,company',
             'scheduled_at' => 'nullable|date',
         ]);
@@ -104,8 +104,8 @@ class CampaignController extends Controller
             }
         }
         // For company campaigns, add companies
-        elseif ($campaign->type === Campaign::TYPE_COMPANY && isset($validated['company_ids']) && ! empty($validated['company_ids'])) {
-            $this->commandService->addCompanies($campaign, $validated['company_ids']);
+        elseif ($campaign->type === Campaign::TYPE_COMPANY && isset($validated['territory_ids']) && ! empty($validated['territory_ids'])) {
+            $this->commandService->addTerritories($campaign, $validated['territory_ids']);
         }
 
         return redirect()->route('campaigns.show', $campaign)
@@ -119,9 +119,9 @@ class CampaignController extends Controller
     {
         $campaign->load([
             'campaignContacts' => fn ($q) => $q->whereHas('contact'),
-            'campaignContacts.contact' => fn ($q) => $q->with(['company' => fn ($cq) => $cq->withTrashed()]),
+            'campaignContacts.contact' => fn ($q) => $q->with(['office' => fn ($oq) => $oq->withTrashed()->with(['territory' => fn ($tq) => $tq->withTrashed()])]),
             'segments',
-            'companies',
+            'territories',
         ]);
 
         $statistics = $this->campaignService->getStatistics($campaign);
@@ -146,24 +146,24 @@ class CampaignController extends Controller
     public function edit(Campaign $campaign): Response
     {
         // Load the campaign with its contacts and companies
-        $campaign->load('campaignContacts', 'companies');
+        $campaign->load('campaignContacts', 'territories');
 
-        $companies = \App\Models\Company::has('contacts')->orderBy('company_name')->get();
-        $contacts = \App\Models\Contact::with('company')->get();
+        $territories = \App\Models\Territory::has('offices.contacts')->orderBy('name')->get();
+        $contacts = \App\Models\Contact::with('office.territory')->get();
 
         // Get contacts associated with this campaign (for contact campaigns)
         $contactIds = $campaign->campaignContacts->pluck('contact_id')->toArray();
         $selectedContacts = Contact::whereIn('id', $contactIds)->get();
 
         // Get companies associated with this campaign (for company campaigns)
-        $selectedCompanies = $campaign->companies;
+        $selectedTerritories = $campaign->territories;
 
         return Inertia::render('campaigns/edit', [
             'campaign' => $campaign,
-            'companies' => $companies,
+            'territories' => $territories,
             'contacts' => $contacts,
             'selectedContacts' => $selectedContacts,
-            'selectedCompanies' => $selectedCompanies,
+            'selectedTerritories' => $selectedTerritories,
         ]);
     }
 
@@ -190,8 +190,8 @@ class CampaignController extends Controller
             'scheduled_at' => 'nullable|date',
             'contact_ids' => 'nullable|array',
             'contact_ids.*' => 'exists:contacts,id',
-            'company_ids' => 'nullable|array',
-            'company_ids.*' => 'exists:companies,id',
+            'territory_ids' => 'nullable|array',
+            'territory_ids.*' => 'exists:territories,id',
             'type' => 'nullable|string|in:contact,company',
         ]);
 
@@ -213,13 +213,13 @@ class CampaignController extends Controller
         // For company campaigns
         elseif ($campaign->type === Campaign::TYPE_COMPANY) {
             // Update campaign companies if provided
-            if (isset($validated['company_ids'])) {
-                // Remove all existing companies
-                $campaign->companies()->detach();
+            if (isset($validated['territory_ids'])) {
+                // Remove all existing territories
+                $campaign->territories()->detach();
 
-                // Add new companies
-                if (! empty($validated['company_ids'])) {
-                    $this->commandService->addCompanies($campaign, $validated['company_ids']);
+                // Add new territories
+                if (! empty($validated['territory_ids'])) {
+                    $this->commandService->addTerritories($campaign, $validated['territory_ids']);
                 }
             }
         }
@@ -275,7 +275,7 @@ class CampaignController extends Controller
     /**
      * Add companies to a campaign.
      */
-    public function addCompanies(Request $request, Campaign $campaign): RedirectResponse
+    public function addTerritories(Request $request, Campaign $campaign): RedirectResponse
     {
         // Only allow adding companies to draft company campaigns
         if ($campaign->status !== Campaign::STATUS_DRAFT) {
@@ -289,14 +289,14 @@ class CampaignController extends Controller
         }
 
         $validated = $request->validate([
-            'company_ids' => 'required|array',
-            'company_ids.*' => 'exists:companies,id',
+            'territory_ids' => 'required|array',
+            'territory_ids.*' => 'exists:territories,id',
         ]);
 
-        $count = $this->commandService->addCompanies($campaign, $validated['company_ids']);
+        $count = $this->commandService->addTerritories($campaign, $validated['territory_ids']);
 
         return redirect()->route('campaigns.show', $campaign)
-            ->with('success', "{$count} companies added to campaign.");
+            ->with('success', "{$count} territories added to campaign.");
     }
 
     /**
@@ -320,12 +320,8 @@ class CampaignController extends Controller
             ->with('success', "{$count} contacts removed from campaign.");
     }
 
-    /**
-     * Remove companies from a campaign.
-     */
-    public function removeCompanies(Request $request, Campaign $campaign): RedirectResponse
+    public function removeTerritories(Request $request, Campaign $campaign): RedirectResponse
     {
-        // Only allow removing companies from draft company campaigns
         if ($campaign->status !== Campaign::STATUS_DRAFT) {
             return redirect()->route('campaigns.show', $campaign)
                 ->with('error', 'Only draft campaigns can be modified.');
@@ -333,18 +329,18 @@ class CampaignController extends Controller
 
         if ($campaign->type !== Campaign::TYPE_COMPANY) {
             return redirect()->route('campaigns.show', $campaign)
-                ->with('error', 'Companies can only be removed from company-type campaigns.');
+                ->with('error', 'Territories can only be removed from company-type campaigns.');
         }
 
         $validated = $request->validate([
-            'company_ids' => 'required|array',
-            'company_ids.*' => 'exists:companies,id',
+            'territory_ids' => 'required|array',
+            'territory_ids.*' => 'exists:territories,id',
         ]);
 
-        $count = $this->commandService->removeCompanies($campaign, $validated['company_ids']);
+        $count = $this->commandService->removeTerritories($campaign, $validated['territory_ids']);
 
         return redirect()->route('campaigns.show', $campaign)
-            ->with('success', "{$count} companies removed from campaign.");
+            ->with('success', "{$count} territories removed from campaign.");
     }
 
     /**
@@ -365,7 +361,7 @@ class CampaignController extends Controller
         }
 
         // Check if the company campaign has companies
-        if ($campaign->type === Campaign::TYPE_COMPANY && $campaign->companies()->count() === 0) {
+        if ($campaign->type === Campaign::TYPE_COMPANY && $campaign->territories()->count() === 0) {
             return redirect()->route('campaigns.show', $campaign)
                 ->with('error', 'Cannot schedule a company campaign with no companies. Please add companies first.');
         }
@@ -460,7 +456,7 @@ class CampaignController extends Controller
         }
 
         // Check if the company campaign has companies
-        if ($campaign->type === Campaign::TYPE_COMPANY && $campaign->companies()->count() === 0) {
+        if ($campaign->type === Campaign::TYPE_COMPANY && $campaign->territories()->count() === 0) {
             return redirect()->route('campaigns.show', $campaign)
                 ->with('error', 'Cannot send campaign with no companies.');
         }

@@ -9,8 +9,8 @@ use App\Helpers\RecipientsFormatter;
 use App\Jobs\SendCampaignEmailJob;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Territory;
 use Illuminate\Support\Facades\Log;
 
 abstract class AbstractMailService implements MailServiceInterface
@@ -82,34 +82,31 @@ abstract class AbstractMailService implements MailServiceInterface
     }
 
     /**
-     * Email all contacts in a company
+     * Email all contacts in a territory
      *
      * @param  Campaign  $campaign  Campaign containing email content and subject
-     * @param  Company  $company  Company whose contacts should receive the email
+     * @param  Territory  $territory  Territory whose contacts should receive the email
      * @param  array  $options  Additional options for email sending
      * @return array Array of contact IDs mapped to message IDs or null values
      */
-    public function sendEmailToCompany(Campaign $campaign, Company $company, array $options = []): array
+    public function sendEmailToTerritory(Campaign $campaign, Territory $territory, array $options = []): array
     {
         $results = [];
 
-        // Get all contacts for the company
-        $contacts = $company->contacts()
+        $contacts = $territory->contacts()
             ->whereNotNull('email')
             ->get();
 
         if ($contacts->isEmpty()) {
-            Log::warning("No valid contacts found for company #{$company->id} ({$company->name})");
+            Log::warning("No valid contacts found for territory #{$territory->id} ({$territory->name})");
 
             return $results;
         }
 
-        Log::info("Sending campaign #{$campaign->id} to {$contacts->count()} contacts in company #{$company->id} ({$company->name})");
+        Log::info("Sending campaign #{$campaign->id} to {$contacts->count()} contacts in territory #{$territory->id} ({$territory->name})");
 
-        // Find all existing campaign contacts or create them if they don't exist
         foreach ($contacts as $contact) {
             try {
-                // Get the campaign contact record
                 $campaignContact = CampaignContact::where('campaign_id', $campaign->id)
                     ->where('contact_id', $contact->id)
                     ->first();
@@ -124,13 +121,11 @@ abstract class AbstractMailService implements MailServiceInterface
                     $campaignContact->save();
                 }
 
-                // Only dispatch job if the status is pending
                 if ($campaignContact->status === CampaignContact::STATUS_PENDING) {
                     SendCampaignEmailJob::dispatch($campaignContact);
                     Log::info("Queued email for contact #{$contact->id}");
                     $results[$contact->id] = 'queued';
                 } else {
-                    // If already processed, add to results with appropriate status
                     $results[$contact->id] = $campaignContact->status;
                 }
             } catch (\Exception $e) {
@@ -147,7 +142,6 @@ abstract class AbstractMailService implements MailServiceInterface
      */
     public function verifyTrackingToken(string $token, int $campaignId, int $contactId): bool
     {
-        // No longer needed, but maintained for interface compatibility
         return false;
     }
 
@@ -159,13 +153,11 @@ abstract class AbstractMailService implements MailServiceInterface
     protected function prepareCampaignContact(Campaign $campaign, Contact $contact): ?CampaignContact
     {
         try {
-            // Make sure we have the proper contact id, since we're receiving objects that may be stale
             if (! $contact->id) {
                 Log::error('Contact has no ID: '.json_encode($contact->toArray()));
                 throw new \Exception('Contact has no ID');
             }
 
-            // Get the campaign contact record
             $campaignContact = CampaignContact::where('campaign_id', $campaign->id)
                 ->where('contact_id', $contact->id)
                 ->first();
@@ -173,25 +165,21 @@ abstract class AbstractMailService implements MailServiceInterface
             if (! $campaignContact) {
                 Log::error("Campaign contact record not found for campaign #{$campaign->id} and contact #{$contact->id}");
 
-                // Log more details to help diagnose the issue
                 $existingCount = CampaignContact::where('campaign_id', $campaign->id)->count();
                 Log::error("Campaign has {$existingCount} contacts total");
 
                 throw new \Exception('Campaign contact record not found');
             }
 
-            // Check if campaign contact is already being processed or has been processed
             if ($campaignContact->status !== CampaignContact::STATUS_PENDING) {
                 Log::warning("Campaign contact #{$campaignContact->id} has status '{$campaignContact->status}', not processing again");
 
                 return null;
             }
 
-            // Mark as processing to prevent duplicate processing
             $campaignContact->status = CampaignContact::STATUS_PROCESSING;
             $campaignContact->save();
 
-            // Ensure the status was saved correctly
             if ($campaignContact->fresh()->status !== CampaignContact::STATUS_PROCESSING) {
                 Log::error("Failed to update campaign contact #{$campaignContact->id} status to 'processing'. Current status: ".$campaignContact->fresh()->status);
                 throw new \Exception('Failed to update campaign contact status');
@@ -215,23 +203,20 @@ abstract class AbstractMailService implements MailServiceInterface
             '{{last_name}}' => $contact->last_name,
             '{{full_name}}' => trim($contact->first_name.' '.$contact->last_name),
             '{{email}}' => $contact->email,
-            '{{company}}' => optional($contact->company)->name ?? '',
+            '{{company}}' => optional($contact->office?->territory)->name ?? '',
             '{{job_title}}' => $contact->job_title ?? '',
         ];
 
-        // Handle {{recipients}} variable for company campaigns
-        if (strpos($content, '{{recipients}}') !== false && $contact->company_id) {
-            // Get all contacts for the company
-            $companyContacts = $contact->company->contacts()
-                ->whereNotNull('email')
-                ->where('id', '!=', $contact->id) // Exclude current contact
-                ->get();
+        // Handle {{recipients}} variable for territory campaigns
+        if (strpos($content, '{{recipients}}') !== false && $contact->office_id) {
+            $territory = $contact->office?->territory;
+            $territoryContacts = $territory
+                ? $territory->contacts()->whereNotNull('email')->where('contacts.id', '!=', $contact->id)->get()
+                : collect();
 
-            // Add current contact to the beginning
-            $companyContacts->prepend($contact);
+            $territoryContacts->prepend($contact);
 
-            // Format the recipients list
-            $replacements['{{recipients}}'] = RecipientsFormatter::format($companyContacts);
+            $replacements['{{recipients}}'] = RecipientsFormatter::format($territoryContacts);
         }
 
         return str_replace(array_keys($replacements), array_values($replacements), $content);
@@ -253,7 +238,6 @@ abstract class AbstractMailService implements MailServiceInterface
     protected function markCampaignContactSent(CampaignContact $campaignContact, string $messageId): void
     {
         try {
-            // Make sure we're updating the right record
             $campaignContact = CampaignContact::find($campaignContact->id);
 
             if ($campaignContact) {
@@ -268,7 +252,7 @@ abstract class AbstractMailService implements MailServiceInterface
             }
         } catch (\Exception $e) {
             Log::error('Error updating campaign contact status: '.$e->getMessage());
-            throw $e; // Re-throw to be handled by caller
+            throw $e;
         }
     }
 
@@ -282,7 +266,6 @@ abstract class AbstractMailService implements MailServiceInterface
         }
 
         try {
-            // Double check that the campaign contact still exists and is in pending or processing state
             $contactToUpdate = CampaignContact::where('id', $campaignContact->id)
                 ->whereIn('status', [CampaignContact::STATUS_PENDING, CampaignContact::STATUS_PROCESSING])
                 ->first();
@@ -295,7 +278,6 @@ abstract class AbstractMailService implements MailServiceInterface
 
                 Log::info("Marked campaign contact #{$contactToUpdate->id} as failed: {$reason}");
             } else {
-                // Check the current status
                 $current = CampaignContact::find($campaignContact->id);
                 $currentStatus = $current ? $current->status : 'unknown';
                 Log::warning("Campaign contact #{$campaignContact->id} has status '{$currentStatus}', could not mark as failed");

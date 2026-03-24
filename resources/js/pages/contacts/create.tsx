@@ -10,7 +10,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { FormEvent, useState } from 'react';
 
 interface ContactCreateProps {
-    company_id: number;
+    office_id: number;
     errors?: Record<string, string>;
 }
 
@@ -29,10 +29,9 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-export default function ContactCreate({ company_id, errors = {} }: ContactCreateProps) {
-    // Use React's useState instead of Inertia's useForm
+export default function ContactCreate({ office_id, errors = {} }: ContactCreateProps) {
     const [formData, setFormData] = useState({
-        company_id: company_id,
+        office_id: office_id,
         first_name: '',
         last_name: '',
         email: '',
@@ -44,7 +43,6 @@ export default function ContactCreate({ company_id, errors = {} }: ContactCreate
 
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Handle text input changes
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
         setFormData((prev) => ({
@@ -53,7 +51,6 @@ export default function ContactCreate({ company_id, errors = {} }: ContactCreate
         }));
     };
 
-    // Handle checkbox changes
     const handleCheckboxChange = (checked: boolean) => {
         setFormData((prev) => ({
             ...prev,
@@ -61,7 +58,6 @@ export default function ContactCreate({ company_id, errors = {} }: ContactCreate
         }));
     };
 
-    // Handle form submission with Inertia
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
@@ -84,7 +80,7 @@ export default function ContactCreate({ company_id, errors = {} }: ContactCreate
 
                 <Card className="p-6">
                     <form onSubmit={handleSubmit} className="space-y-6">
-                        <input type="hidden" name="company_id" value={company_id} />
+                        <input type="hidden" name="office_id" value={office_id} />
 
                         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                             <div className="space-y-2">
@@ -128,7 +124,6 @@ export default function ContactCreate({ company_id, errors = {} }: ContactCreate
                                 <NotesField
                                     initialValue={formData.notes}
                                     onValueChange={(value) => {
-                                        // Only update form data on debounced change events
                                         setFormData((prev) => ({
                                             ...prev,
                                             notes: value,

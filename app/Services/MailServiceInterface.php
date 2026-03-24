@@ -18,14 +18,14 @@ interface MailServiceInterface
     public function sendEmail(Campaign $campaign, Contact $contact, array $options = []): ?string;
 
     /**
-     * Send an email to all contacts in a company
+     * Send an email to all contacts in a territory
      *
      * @param  Campaign  $campaign  Campaign containing email content and subject
-     * @param  \App\Models\Company  $company  Company whose contacts should receive the email
+     * @param  \App\Models\Territory  $territory  Territory whose contacts should receive the email
      * @param  array  $options  Additional options for email sending
      * @return array Array of contact IDs mapped to message IDs or null values
      */
-    public function sendEmailToCompany(Campaign $campaign, \App\Models\Company $company, array $options = []): array;
+    public function sendEmailToTerritory(Campaign $campaign, \App\Models\Territory $territory, array $options = []): array;
 
     /**
      * Verify a tracking token

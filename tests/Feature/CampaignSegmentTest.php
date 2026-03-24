@@ -4,21 +4,23 @@ use App\Jobs\ProcessCampaignSegmentJob;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\CampaignSegment;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use App\Models\User;
 use App\Services\CampaignSegmentService;
 use Illuminate\Support\Facades\Queue;
 
 // ── Controller: Store (Create Segments) ──────────────────────────
 
-it('creates segments and distributes contacts by company', function () {
+it('creates segments and distributes contacts by territory', function () {
     $user = User::factory()->create();
     $campaign = Campaign::factory()->create(['user_id' => $user->id]);
 
-    $companies = Company::factory()->count(3)->create();
-    foreach ($companies as $company) {
-        $contacts = Contact::factory()->count(2)->create(['company_id' => $company->id]);
+    $territories = Territory::factory()->count(3)->create();
+    foreach ($territories as $territory) {
+        $office = Office::factory()->create(['territory_id' => $territory->id]);
+        $contacts = Contact::factory()->count(2)->create(['office_id' => $office->id]);
         foreach ($contacts as $contact) {
             CampaignContact::create([
                 'campaign_id' => $campaign->id,
@@ -37,21 +39,22 @@ it('creates segments and distributes contacts by company', function () {
 
     expect($campaign->segments()->count())->toBe(3);
 
-    // Each segment should have 2 contacts (one company each)
     $campaign->segments->each(function ($segment) {
         expect($segment->campaignContacts()->count())->toBe(2);
     });
 });
 
-it('keeps all contacts from the same company in one segment', function () {
+it('keeps all contacts from the same territory in one segment', function () {
     $user = User::factory()->create();
     $campaign = Campaign::factory()->create(['user_id' => $user->id]);
 
-    $companyA = Company::factory()->create();
-    $companyB = Company::factory()->create();
+    $territoryA = Territory::factory()->create();
+    $territoryB = Territory::factory()->create();
+    $officeA = Office::factory()->create(['territory_id' => $territoryA->id]);
+    $officeB = Office::factory()->create(['territory_id' => $territoryB->id]);
 
-    $contactsA = Contact::factory()->count(3)->create(['company_id' => $companyA->id]);
-    $contactsB = Contact::factory()->count(2)->create(['company_id' => $companyB->id]);
+    $contactsA = Contact::factory()->count(3)->create(['office_id' => $officeA->id]);
+    $contactsB = Contact::factory()->count(2)->create(['office_id' => $officeB->id]);
 
     foreach ($contactsA->merge($contactsB) as $contact) {
         CampaignContact::create([
@@ -67,10 +70,9 @@ it('keeps all contacts from the same company in one segment', function () {
 
     $segments = $campaign->segments()->orderBy('position')->get();
 
-    // Each company's contacts must all be in the same segment
-    foreach ([$companyA, $companyB] as $company) {
+    foreach ([$officeA, $officeB] as $office) {
         $segmentIds = CampaignContact::where('campaign_id', $campaign->id)
-            ->whereIn('contact_id', Contact::where('company_id', $company->id)->pluck('id'))
+            ->whereIn('contact_id', Contact::where('office_id', $office->id)->pluck('id'))
             ->pluck('campaign_segment_id')
             ->unique();
 
@@ -78,19 +80,21 @@ it('keeps all contacts from the same company in one segment', function () {
     }
 });
 
-it('balances segments when companies have uneven contact counts', function () {
+it('balances segments when territories have uneven contact counts', function () {
     $user = User::factory()->create();
     $campaign = Campaign::factory()->create(['user_id' => $user->id]);
 
-    // Company A: 4 contacts, Company B: 1 contact, Company C: 1 contact
-    $companyA = Company::factory()->create();
-    $companyB = Company::factory()->create();
-    $companyC = Company::factory()->create();
+    $territoryA = Territory::factory()->create();
+    $territoryB = Territory::factory()->create();
+    $territoryC = Territory::factory()->create();
+    $officeA = Office::factory()->create(['territory_id' => $territoryA->id]);
+    $officeB = Office::factory()->create(['territory_id' => $territoryB->id]);
+    $officeC = Office::factory()->create(['territory_id' => $territoryC->id]);
 
     $contacts = collect()
-        ->merge(Contact::factory()->count(4)->create(['company_id' => $companyA->id]))
-        ->merge(Contact::factory()->count(1)->create(['company_id' => $companyB->id]))
-        ->merge(Contact::factory()->count(1)->create(['company_id' => $companyC->id]));
+        ->merge(Contact::factory()->count(4)->create(['office_id' => $officeA->id]))
+        ->merge(Contact::factory()->count(1)->create(['office_id' => $officeB->id]))
+        ->merge(Contact::factory()->count(1)->create(['office_id' => $officeC->id]));
 
     foreach ($contacts as $contact) {
         CampaignContact::create([
@@ -107,15 +111,15 @@ it('balances segments when companies have uneven contact counts', function () {
     $segments = $campaign->segments()->orderBy('position')->get();
     $counts = $segments->map(fn ($s) => $s->campaignContacts()->count())->sort()->values();
 
-    // Company A (4) in one segment, Companies B+C (1+1) in the other
     expect($counts->toArray())->toBe([2, 4]);
 });
 
 it('rejects creating segments for a non-draft campaign', function () {
     $user = User::factory()->create();
     $campaign = Campaign::factory()->inProgress()->create(['user_id' => $user->id]);
-    $company = Company::factory()->create();
-    $contact = Contact::factory()->create(['company_id' => $company->id]);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id]);
     CampaignContact::create([
         'campaign_id' => $campaign->id,
         'contact_id' => $contact->id,
@@ -219,10 +223,11 @@ it('rejects editing a non-draft segment', function () {
 
 it('deletes all draft segments and clears contact references', function () {
     $user = User::factory()->create();
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
     $campaign = Campaign::factory()->create(['user_id' => $user->id]);
 
-    $contact = Contact::factory()->create(['company_id' => $company->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id]);
     $segment = CampaignSegment::factory()->create([
         'campaign_id' => $campaign->id,
         'position' => 1,
@@ -271,14 +276,15 @@ it('sends a draft segment and dispatches the job', function () {
     Queue::fake();
 
     $user = User::factory()->create();
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
     $campaign = Campaign::factory()->create(['user_id' => $user->id]);
     $segment = CampaignSegment::factory()->create([
         'campaign_id' => $campaign->id,
         'position' => 1,
     ]);
 
-    $contact = Contact::factory()->create(['company_id' => $company->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id]);
     CampaignContact::create([
         'campaign_id' => $campaign->id,
         'contact_id' => $contact->id,
@@ -303,7 +309,8 @@ it('transitions campaign from draft to in_progress on first segment send', funct
     Queue::fake();
 
     $user = User::factory()->create();
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
     $campaign = Campaign::factory()->create(['user_id' => $user->id]);
 
     $segment1 = CampaignSegment::factory()->create([
@@ -315,7 +322,7 @@ it('transitions campaign from draft to in_progress on first segment send', funct
         'position' => 2,
     ]);
 
-    $contact = Contact::factory()->create(['company_id' => $company->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id]);
     CampaignContact::create([
         'campaign_id' => $campaign->id,
         'contact_id' => $contact->id,
@@ -362,14 +369,15 @@ it('rejects sending a segment when campaign is not in a sendable state', functio
 // ── Service: Segment Statistics ──────────────────────────────────
 
 it('calculates segment statistics correctly', function () {
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
     $campaign = Campaign::factory()->create();
     $segment = CampaignSegment::factory()->create([
         'campaign_id' => $campaign->id,
         'position' => 1,
     ]);
 
-    $contacts = Contact::factory()->count(4)->create(['company_id' => $company->id]);
+    $contacts = Contact::factory()->count(4)->create(['office_id' => $office->id]);
 
     CampaignContact::create([
         'campaign_id' => $campaign->id,
@@ -403,16 +411,15 @@ it('calculates segment statistics correctly', function () {
     expect($stats['statuses']['clicked'])->toBe(1);
     expect($stats['statuses']['failed'])->toBe(1);
     expect($stats['statuses']['pending'])->toBe(1);
-    // Delivery rate: (delivered + clicked) / total = 2/4 = 50%
     expect($stats['rates']['delivery'])->toBe(50.0);
-    // Click rate: clicked / delivered_count = 1/2 = 50%
     expect($stats['rates']['click'])->toBe(50.0);
 });
 
 // ── Service: Complete Segment ────────────────────────────────────
 
 it('marks segment as completed and completes campaign when all segments done', function () {
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
     $campaign = Campaign::factory()->inProgress()->create();
 
     $segment1 = CampaignSegment::factory()->completed()->create([
@@ -425,7 +432,7 @@ it('marks segment as completed and completes campaign when all segments done', f
         'position' => 2,
     ]);
 
-    $contact = Contact::factory()->create(['company_id' => $company->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id]);
     CampaignContact::create([
         'campaign_id' => $campaign->id,
         'contact_id' => $contact->id,
@@ -443,7 +450,8 @@ it('marks segment as completed and completes campaign when all segments done', f
 });
 
 it('marks campaign as failed when all segments failed', function () {
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
     $campaign = Campaign::factory()->inProgress()->create();
 
     $segment1 = CampaignSegment::factory()->failed()->create([
@@ -456,7 +464,7 @@ it('marks campaign as failed when all segments failed', function () {
         'position' => 2,
     ]);
 
-    $contact = Contact::factory()->create(['company_id' => $company->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id]);
     CampaignContact::create([
         'campaign_id' => $campaign->id,
         'contact_id' => $contact->id,
@@ -473,7 +481,8 @@ it('marks campaign as failed when all segments failed', function () {
 });
 
 it('does not complete campaign when some segments are still pending', function () {
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
     $campaign = Campaign::factory()->inProgress()->create();
 
     $segment1 = CampaignSegment::factory()->create([
@@ -487,7 +496,7 @@ it('does not complete campaign when some segments are still pending', function (
         'position' => 2,
     ]);
 
-    $contact = Contact::factory()->create(['company_id' => $company->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id]);
     CampaignContact::create([
         'campaign_id' => $campaign->id,
         'contact_id' => $contact->id,
@@ -551,10 +560,11 @@ it('falls back to campaign content when segment content is null', function () {
 
 it('shows segments on campaign show page', function () {
     $user = User::factory()->create();
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
     $campaign = Campaign::factory()->create(['user_id' => $user->id]);
 
-    $contact = Contact::factory()->create(['company_id' => $company->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id]);
     CampaignContact::create([
         'campaign_id' => $campaign->id,
         'contact_id' => $contact->id,
@@ -583,10 +593,11 @@ it('shows segments on campaign show page', function () {
 
 it('campaign show page works without segments', function () {
     $user = User::factory()->create();
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
     $campaign = Campaign::factory()->create(['user_id' => $user->id]);
 
-    $contact = Contact::factory()->create(['company_id' => $company->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id]);
     CampaignContact::create([
         'campaign_id' => $campaign->id,
         'contact_id' => $contact->id,

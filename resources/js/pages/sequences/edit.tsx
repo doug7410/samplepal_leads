@@ -5,14 +5,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import WysiwygEditor from '@/components/wysiwyg-editor';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type Company, type Contact, type Sequence } from '@/types';
+import { type BreadcrumbItem, type Contact, type Sequence, type Territory } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { ChevronLeft, GripVertical, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 interface SequenceEditProps {
     sequence: Sequence;
-    companies: Company[];
+    territories: Territory[];
     contacts: Contact[];
 }
 
@@ -24,7 +24,7 @@ interface StepData {
     send_time: string;
 }
 
-export default function SequenceEdit({ sequence, companies, contacts }: SequenceEditProps) {
+export default function SequenceEdit({ sequence, territories, contacts }: SequenceEditProps) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dashboard', href: '/dashboard' },
         { title: 'Sequences', href: '/sequences' },

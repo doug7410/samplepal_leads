@@ -25,8 +25,8 @@ class AcuityStrategyTest extends BaseStrategyTest
                 'headers' => ['accept' => 'application/json'],
             ],
             'field_mapping' => [
-                'Business' => 'company_name',
-                'Phone' => 'company_phone',
+                'Business' => 'name',
+                'Phone' => 'phone',
                 'AddressLine1' => 'address_line_1',
                 'AddressLine2' => 'address_line_2',
                 'PostalCode' => 'zip_code',
@@ -73,9 +73,9 @@ class AcuityStrategyTest extends BaseStrategyTest
         // Assertions
         expect($result)->toBeCollection()
             ->and($result)->toHaveCount(2)
-            ->and($result[0])->toHaveKey('company_name', 'Acme Lighting')
+            ->and($result[0])->toHaveKey('name', 'Acme Lighting')
             ->and($result[0])->toHaveKey('manufacturer', 'Acuity')
-            ->and($result[1])->toHaveKey('company_name', 'Bright Solutions')
+            ->and($result[1])->toHaveKey('name', 'Bright Solutions')
             ->and($result[1])->toHaveKey('state', 'NY');
     }
 
@@ -125,8 +125,8 @@ class AcuityStrategyTest extends BaseStrategyTest
         expect($result)->toBeCollection()
             ->and($result)->toHaveCount(1)
             ->and($result[0])->toHaveKey('manufacturer', 'Acuity')
-            ->and($result[0])->toHaveKey('company_name', 'Test Company')
-            ->and($result[0])->toHaveKey('company_phone', '555-111-2222')
+            ->and($result[0])->toHaveKey('name', 'Test Company')
+            ->and($result[0])->toHaveKey('phone', '555-111-2222')
             ->and($result[0])->toHaveKey('address_line_1', '789 Test St')
             ->and($result[0])->toHaveKey('address_line_2', 'Suite 100')
             ->and($result[0])->toHaveKey('zip_code', '12345')
@@ -157,10 +157,10 @@ class AcuityStrategyTest extends BaseStrategyTest
         expect($result)->toBeCollection()
             ->and($result)->toHaveCount(1)
             ->and($result[0])->toHaveKey('manufacturer', 'Acuity')
-            ->and($result[0])->toHaveKey('company_name', 'Minimal Company')
+            ->and($result[0])->toHaveKey('name', 'Minimal Company')
             ->and($result[0])->toHaveKey('state', 'CA')
             ->and($result[0])->toHaveKey('country', 'USA') // Default value
-            ->and($result[0])->not->toHaveKey('company_phone')
+            ->and($result[0])->not->toHaveKey('phone')
             ->and($result[0])->not->toHaveKey('address_line_1');
     }
 
@@ -185,7 +185,7 @@ class AcuityStrategyTest extends BaseStrategyTest
         expect($result)->toBeCollection()
             ->and($result)->toHaveCount(1)
             ->and($result[0])->toHaveKey('manufacturer', 'Acuity')
-            ->and($result[0])->toHaveKey('company_name', 'ID Test Company')
+            ->and($result[0])->toHaveKey('name', 'ID Test Company')
             ->and($result[0])->not->toHaveKey('id');
     }
 }

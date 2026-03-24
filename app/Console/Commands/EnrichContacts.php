@@ -4,8 +4,8 @@ namespace App\Console\Commands;
 
 use App\Ai\Agents\EmailGuesser;
 use App\Ai\Agents\JobCategoryClassifier;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Territory;
 use App\Services\WebsiteValidatorService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -20,8 +20,8 @@ class EnrichContacts extends Command
     protected $signature = 'app:enrich-contacts
         {--classify-categories : Reclassify all job title categories using AI}
         {--guess-emails : Fill in missing emails using AI pattern analysis}
-        {--validate-websites : Check if company websites are reachable}
-        {--mark-unusable : Mark contacts at unreachable companies as unusable}
+        {--validate-websites : Check if territory websites are reachable}
+        {--mark-unusable : Mark contacts at unreachable territories as unusable}
         {--clean-emails : Nullify placeholder and invalid email addresses}
         {--all : Run all enrichment tasks}
         {--dry-run : Show what would change without saving}';
@@ -31,7 +31,7 @@ class EnrichContacts extends Command
      *
      * @var string
      */
-    protected $description = 'Enrich contact and company data using AI and validation';
+    protected $description = 'Enrich contact and territory data using AI and validation';
 
     /** @var array<string, mixed> */
     protected array $dryRunLog = [];
@@ -174,37 +174,37 @@ class EnrichContacts extends Command
 
     protected function validateWebsites(WebsiteValidatorService $validator, bool $dryRun): void
     {
-        $this->info('Validating company websites...');
+        $this->info('Validating territory websites...');
 
-        $companies = Company::query()
+        $territories = Territory::query()
             ->whereNotNull('website')
             ->where('website', '!=', '')
             ->get();
 
-        if ($companies->isEmpty()) {
-            $this->warn('No companies with websites found.');
+        if ($territories->isEmpty()) {
+            $this->warn('No territories with websites found.');
 
             return;
         }
 
-        $this->info("Checking {$companies->count()} websites...");
+        $this->info("Checking {$territories->count()} websites...");
 
         $results = [];
-        $bar = $this->output->createProgressBar($companies->count());
+        $bar = $this->output->createProgressBar($territories->count());
         $bar->start();
 
-        foreach ($companies as $company) {
-            $status = $validator->validate($company->website);
+        foreach ($territories as $territory) {
+            $status = $validator->validate($territory->website);
 
             $results[] = [
-                'id' => $company->id,
-                'company' => $company->company_name,
-                'website' => $company->website,
+                'id' => $territory->id,
+                'territory' => $territory->name,
+                'website' => $territory->website,
                 'status' => $status,
             ];
 
             if (! $dryRun) {
-                $company->update([
+                $territory->update([
                     'website_status' => $status,
                     'website_checked_at' => now(),
                 ]);
@@ -217,7 +217,7 @@ class EnrichContacts extends Command
         $this->newLine(2);
 
         $this->table(
-            ['ID', 'Company', 'Website', 'Status'],
+            ['ID', 'Territory', 'Website', 'Status'],
             $results
         );
 
@@ -227,7 +227,7 @@ class EnrichContacts extends Command
         }
 
         $this->dryRunLog['validate_websites'] = [
-            'total_companies' => count($results),
+            'total_territories' => count($results),
             'status_counts' => $statusCounts->toArray(),
             'results' => $results,
         ];
@@ -295,34 +295,34 @@ class EnrichContacts extends Command
     {
         $this->info('Guessing missing emails...');
 
-        $companiesWithMissing = Company::query()
+        $territoriesWithMissing = Territory::query()
             ->whereHas('contacts', function ($q) {
-                $q->whereNull('email')->orWhere('email', '');
+                $q->whereNull('contacts.email')->orWhere('contacts.email', '');
             })
             ->with(['contacts' => function ($q) {
-                $q->select(['id', 'company_id', 'first_name', 'last_name', 'email']);
+                $q->select(['contacts.id', 'contacts.office_id', 'first_name', 'last_name', 'contacts.email']);
             }])
             ->get();
 
-        if ($companiesWithMissing->isEmpty()) {
-            $this->warn('No companies with missing emails found.');
+        if ($territoriesWithMissing->isEmpty()) {
+            $this->warn('No territories with missing emails found.');
 
             return;
         }
 
         $guessedResults = [];
-        $skippedCompanies = [];
-        $bar = $this->output->createProgressBar($companiesWithMissing->count());
+        $skippedTerritories = [];
+        $bar = $this->output->createProgressBar($territoriesWithMissing->count());
         $bar->start();
 
-        foreach ($companiesWithMissing as $company) {
-            $contactsWithEmail = $company->contacts->filter(fn ($c) => ! empty($c->email));
-            $contactsMissing = $company->contacts->filter(
+        foreach ($territoriesWithMissing as $territory) {
+            $contactsWithEmail = $territory->contacts->filter(fn ($c) => ! empty($c->email));
+            $contactsMissing = $territory->contacts->filter(
                 fn ($c) => empty($c->email) && ! empty(trim($c->first_name)) && ! empty(trim($c->last_name))
             );
 
             if ($contactsWithEmail->isEmpty() || $contactsMissing->isEmpty()) {
-                $skippedCompanies[] = $company->company_name;
+                $skippedTerritories[] = $territory->name;
                 $bar->advance();
 
                 continue;
@@ -335,7 +335,7 @@ class EnrichContacts extends Command
             })->filter()->unique()->values();
 
             if ($domains->isEmpty()) {
-                $skippedCompanies[] = $company->company_name;
+                $skippedTerritories[] = $territory->name;
                 $bar->advance();
 
                 continue;
@@ -344,7 +344,7 @@ class EnrichContacts extends Command
             $domain = $domains->first();
 
             $payload = json_encode([
-                'company_name' => $company->company_name,
+                'company_name' => $territory->name,
                 'domain' => $domain,
                 'known_emails' => $contactsWithEmail->map(fn ($c) => [
                     'first_name' => $c->first_name,
@@ -382,7 +382,7 @@ class EnrichContacts extends Command
                 $guessedResults[] = [
                     'id' => $contact->id,
                     'name' => $contact->first_name.' '.$contact->last_name,
-                    'company' => $company->company_name,
+                    'territory' => $territory->name,
                     'guessed_email' => $guess['guessed_email'],
                     'pattern' => $response['pattern'],
                     'confidence' => $response['confidence'],
@@ -402,8 +402,8 @@ class EnrichContacts extends Command
         $bar->finish();
         $this->newLine(2);
 
-        if (! empty($skippedCompanies)) {
-            $this->warn('Skipped '.count($skippedCompanies).' companies with no reference emails: '.implode(', ', $skippedCompanies));
+        if (! empty($skippedTerritories)) {
+            $this->warn('Skipped '.count($skippedTerritories).' territories with no reference emails: '.implode(', ', $skippedTerritories));
             $this->newLine();
         }
 
@@ -412,13 +412,13 @@ class EnrichContacts extends Command
         } else {
             $this->info(count($guessedResults).' emails guessed:');
             $this->table(
-                ['ID', 'Name', 'Company', 'Guessed Email', 'Pattern', 'Confidence'],
+                ['ID', 'Name', 'Territory', 'Guessed Email', 'Pattern', 'Confidence'],
                 $guessedResults
             );
         }
 
         $this->dryRunLog['guess_emails'] = [
-            'skipped_companies' => $skippedCompanies,
+            'skipped_territories' => $skippedTerritories,
             'guesses_count' => count($guessedResults),
             'guesses' => $guessedResults,
         ];
@@ -426,22 +426,24 @@ class EnrichContacts extends Command
 
     protected function markUnusable(bool $dryRun): void
     {
-        $this->info('Marking contacts at unreachable companies as unusable...');
+        $this->info('Marking contacts at unreachable territories as unusable...');
 
-        $unreachableCompanyIds = Company::query()
+        $unreachableTerritoryIds = Territory::query()
             ->where('website_status', 'unreachable')
             ->pluck('id');
 
-        if ($unreachableCompanyIds->isEmpty()) {
-            $this->info('No unreachable companies found. Run --validate-websites first.');
+        if ($unreachableTerritoryIds->isEmpty()) {
+            $this->info('No unreachable territories found. Run --validate-websites first.');
 
             return;
         }
 
+        $unreachableOfficeIds = \App\Models\Office::whereIn('territory_id', $unreachableTerritoryIds)->pluck('id');
+
         $contacts = Contact::query()
-            ->whereIn('company_id', $unreachableCompanyIds)
+            ->whereIn('office_id', $unreachableOfficeIds)
             ->where('is_enrichment_unusable', false)
-            ->with('company:id,company_name')
+            ->with('office.territory:id,name')
             ->get();
 
         if ($contacts->isEmpty()) {
@@ -453,18 +455,18 @@ class EnrichContacts extends Command
         $results = $contacts->map(fn ($c) => [
             'id' => $c->id,
             'name' => $c->first_name.' '.$c->last_name,
-            'company' => $c->company->company_name,
+            'territory' => $c->office->territory->name,
         ])->toArray();
 
         if (! $dryRun) {
             Contact::query()
-                ->whereIn('company_id', $unreachableCompanyIds)
+                ->whereIn('office_id', $unreachableOfficeIds)
                 ->where('is_enrichment_unusable', false)
                 ->update(['is_enrichment_unusable' => true]);
         }
 
         $this->info(count($results).' contacts marked as unusable:');
-        $this->table(['ID', 'Name', 'Company'], $results);
+        $this->table(['ID', 'Name', 'Territory'], $results);
 
         $this->dryRunLog['mark_unusable'] = [
             'count' => count($results),

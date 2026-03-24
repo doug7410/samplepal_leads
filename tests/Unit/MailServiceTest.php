@@ -3,6 +3,8 @@
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use App\Services\MailService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -13,12 +15,11 @@ uses(TestCase::class, RefreshDatabase::class);
 
 beforeEach(function () {
 
-    // Create a company first
-    $company = \App\Models\Company::factory()->create([
-        'company_name' => 'Test Company',
+    $territory = Territory::factory()->create([
+        'name' => 'Test Territory',
     ]);
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
 
-    // Create test data with company relationship
     $this->campaign = Campaign::factory()->create([
         'status' => Campaign::STATUS_IN_PROGRESS,
         'subject' => 'Test Subject for {{first_name}}',
@@ -29,7 +30,7 @@ beforeEach(function () {
     ]);
 
     $this->contact = Contact::factory()->create([
-        'company_id' => $company->id,
+        'office_id' => $office->id,
         'first_name' => 'John',
         'last_name' => 'Doe',
         'email' => 'john.doe@example.com',
@@ -42,15 +43,12 @@ beforeEach(function () {
         'status' => CampaignContact::STATUS_PENDING,
     ]);
 
-    // Fake mail facade
     Mail::fake();
 
-    // Initialize the mail service
     $this->mailService = new MailService;
 });
 
 it('parses template variables correctly', function () {
-    // Use reflection to access the protected method
     $reflector = new ReflectionClass(MailService::class);
     $method = $reflector->getMethod('parseTemplate');
     $method->setAccessible(true);
@@ -58,8 +56,6 @@ it('parses template variables correctly', function () {
     $content = 'Hello {{first_name}} {{last_name}}, your email is {{email}} and you work at {{company}} as a {{job_title}}.';
     $result = $method->invoke($this->mailService, $content, $this->contact);
 
-    // The service is probably using $contact->company->name instead of $contact->company->company_name
-    // So let's check the actual result instead of expecting an exact match
     expect($result)->toContain('Hello John Doe');
     expect($result)->toContain('your email is john.doe@example.com');
     expect($result)->toContain('you work at');
@@ -67,7 +63,6 @@ it('parses template variables correctly', function () {
 });
 
 it('verifies tracking tokens', function () {
-    // Test with invalid token
     $verified = $this->mailService->verifyTrackingToken(
         'invalid-token',
         $this->campaign->id,
@@ -78,13 +73,10 @@ it('verifies tracking tokens', function () {
 });
 
 it('sends an email and updates the campaign contact status', function () {
-    // Use the mock mail service
     $mockMailService = new MockMailService;
 
-    // Send the email
     $messageId = $mockMailService->sendEmail($this->campaign, $this->contact);
 
-    // Check campaign contact status
     $this->campaignContact->refresh();
     expect($this->campaignContact->status)->toBe(CampaignContact::STATUS_SENT);
     expect($this->campaignContact->sent_at)->not->toBeNull();
@@ -92,17 +84,13 @@ it('sends an email and updates the campaign contact status', function () {
 });
 
 it('skips sending if campaign contact is not pending', function () {
-    // Set to already sent
     $this->campaignContact->status = CampaignContact::STATUS_SENT;
     $this->campaignContact->sent_at = now();
     $this->campaignContact->save();
 
-    // Use the mock mail service
     $mockMailService = new MockMailService;
 
-    // Try to send again
     $result = $mockMailService->sendEmail($this->campaign, $this->contact);
 
-    // Result should be null
     expect($result)->toBeNull();
 });

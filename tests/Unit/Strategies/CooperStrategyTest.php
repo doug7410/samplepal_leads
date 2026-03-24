@@ -25,8 +25,8 @@ class CooperStrategyTest extends BaseStrategyTest
                 'headers' => ['accept' => 'application/json'],
             ],
             'field_mapping' => [
-                'Name' => 'company_name',
-                'PhoneNumber' => 'company_phone',
+                'Name' => 'name',
+                'PhoneNumber' => 'phone',
                 'Address1' => 'address_line_1',
                 'Address2' => 'address_line_2',
                 'PostCode' => 'zip_code',
@@ -93,8 +93,8 @@ class CooperStrategyTest extends BaseStrategyTest
         expect($result)->toBeCollection()
             ->and($result)->toHaveCount(2) // Only the agents with correct CategoryHierarchy
             ->and($result[0])->toHaveKey('manufacturer', 'Cooper')
-            ->and($result[0])->toHaveKey('company_name', 'Cooper Agent 1')
-            ->and($result[1])->toHaveKey('company_name', 'Cooper Agent 2')
+            ->and($result[0])->toHaveKey('name', 'Cooper Agent 1')
+            ->and($result[1])->toHaveKey('name', 'Cooper Agent 2')
             ->and($result[1])->toHaveKey('state', 'CA');
     }
 
@@ -187,8 +187,8 @@ class CooperStrategyTest extends BaseStrategyTest
         expect($result)->toBeCollection()
             ->and($result)->toHaveCount(1)
             ->and($result[0])->toHaveKey('manufacturer', 'Cooper')
-            ->and($result[0])->toHaveKey('company_name', 'Test Cooper Company')
-            ->and($result[0])->toHaveKey('company_phone', '555-111-2222')
+            ->and($result[0])->toHaveKey('name', 'Test Cooper Company')
+            ->and($result[0])->toHaveKey('phone', '555-111-2222')
             ->and($result[0])->toHaveKey('address_line_1', '789 Test St')
             ->and($result[0])->toHaveKey('address_line_2', 'Suite 100')
             ->and($result[0])->toHaveKey('zip_code', '12345')
@@ -225,10 +225,10 @@ class CooperStrategyTest extends BaseStrategyTest
         expect($result)->toBeCollection()
             ->and($result)->toHaveCount(1)
             ->and($result[0])->toHaveKey('manufacturer', 'Cooper')
-            ->and($result[0])->toHaveKey('company_name', 'Minimal Cooper Company')
+            ->and($result[0])->toHaveKey('name', 'Minimal Cooper Company')
             ->and($result[0])->toHaveKey('state', 'WA')
             ->and($result[0])->toHaveKey('country', 'USA') // Default country
-            ->and($result[0])->not->toHaveKey('company_phone')
+            ->and($result[0])->not->toHaveKey('phone')
             ->and($result[0])->not->toHaveKey('address_line_1')
             ->and($result[0])->not->toHaveKey('email');
     }
@@ -284,7 +284,7 @@ class CooperStrategyTest extends BaseStrategyTest
         // Verify that only agents are included in the final collection
         expect($result)->toBeCollection()
             ->and($result)->toHaveCount(2)
-            ->and($result[0])->toHaveKey('company_name', 'Cooper Agent 1')
-            ->and($result[1])->toHaveKey('company_name', 'Cooper Agent 2');
+            ->and($result[0])->toHaveKey('name', 'Cooper Agent 1')
+            ->and($result[1])->toHaveKey('name', 'Cooper Agent 2');
     }
 }

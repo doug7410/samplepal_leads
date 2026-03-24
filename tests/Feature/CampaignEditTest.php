@@ -2,22 +2,24 @@
 
 use App\Models\Campaign;
 use App\Models\CampaignContact;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use App\Models\User;
 
 it('returns only assigned contacts as selectedContacts when no filters are active', function () {
     $user = User::factory()->create();
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
 
-    $assignedContacts = Contact::factory()->count(3)->create(['company_id' => $company->id]);
-    $unassignedContacts = Contact::factory()->count(5)->create(['company_id' => $company->id]);
+    $assignedContacts = Contact::factory()->count(3)->create(['office_id' => $office->id]);
+    $unassignedContacts = Contact::factory()->count(5)->create(['office_id' => $office->id]);
 
     $campaign = Campaign::factory()->create([
         'user_id' => $user->id,
         'type' => Campaign::TYPE_CONTACT,
         'filter_criteria' => [
-            'company_id' => null,
+            'territory_id' => null,
             'relevance_min' => null,
             'exclude_deal_status' => [],
             'job_title' => null,
@@ -46,16 +48,17 @@ it('returns only assigned contacts as selectedContacts when no filters are activ
 
 it('does not include unassigned contacts in selectedContacts', function () {
     $user = User::factory()->create();
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
 
-    $assignedContact = Contact::factory()->create(['company_id' => $company->id]);
-    $unassignedContact = Contact::factory()->create(['company_id' => $company->id]);
+    $assignedContact = Contact::factory()->create(['office_id' => $office->id]);
+    $unassignedContact = Contact::factory()->create(['office_id' => $office->id]);
 
     $campaign = Campaign::factory()->create([
         'user_id' => $user->id,
         'type' => Campaign::TYPE_CONTACT,
         'filter_criteria' => [
-            'company_id' => null,
+            'territory_id' => null,
             'relevance_min' => null,
             'exclude_deal_status' => [],
             'job_title' => null,
@@ -81,16 +84,17 @@ it('does not include unassigned contacts in selectedContacts', function () {
 
 it('preserves assigned contacts after updating campaign without changing contacts', function () {
     $user = User::factory()->create();
-    $company = Company::factory()->create();
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
 
-    $assignedContacts = Contact::factory()->count(3)->create(['company_id' => $company->id]);
-    Contact::factory()->count(5)->create(['company_id' => $company->id]);
+    $assignedContacts = Contact::factory()->count(3)->create(['office_id' => $office->id]);
+    Contact::factory()->count(5)->create(['office_id' => $office->id]);
 
     $campaign = Campaign::factory()->create([
         'user_id' => $user->id,
         'type' => Campaign::TYPE_CONTACT,
         'filter_criteria' => [
-            'company_id' => null,
+            'territory_id' => null,
             'relevance_min' => null,
             'exclude_deal_status' => [],
             'job_title' => null,

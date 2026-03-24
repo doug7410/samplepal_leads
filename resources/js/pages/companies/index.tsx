@@ -1,28 +1,20 @@
-import { CompanyFilters } from '@/components/companies/company-filters';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DebouncedInput } from '@/components/ui/debounced-input';
 import { Pagination } from '@/components/ui/pagination';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Plus, Trash2, UserPlus, Users } from 'lucide-react';
-import { useMemo } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Plus, Search, Trash2, X } from 'lucide-react';
+import { useCallback, useState } from 'react';
 
 interface Company {
     id: number;
-    manufacturer: string;
-    company_name: string;
-    company_phone: string | null;
-    city_or_region: string | null;
-    state: string | null;
-    zip_code: string | null;
-    email: string | null;
-    website: string | null;
+    name: string;
+    territories_count: number;
     contacts_count: number;
     deleted_at: string | null;
-    created_at: string;
-    updated_at: string;
 }
 
 interface CompaniesIndexProps {
@@ -41,12 +33,6 @@ interface CompaniesIndexProps {
     };
     filters: {
         search: string;
-        city: string;
-        state: string;
-    };
-    filterOptions: {
-        cities: string[];
-        states: string[];
     };
     sort: {
         field: string;
@@ -60,9 +46,10 @@ interface SortHeaderProps {
     currentSortField: string;
     currentSortDirection: string;
     onSort: (field: string) => void;
+    className?: string;
 }
 
-const SortHeader = ({ field, label, currentSortField, currentSortDirection, onSort }: SortHeaderProps) => {
+const SortHeader = ({ field, label, currentSortField, currentSortDirection, onSort, className = '' }: SortHeaderProps) => {
     const isActive = currentSortField === field;
     const icon = isActive ? (
         currentSortDirection === 'asc' ? (
@@ -74,12 +61,10 @@ const SortHeader = ({ field, label, currentSortField, currentSortDirection, onSo
         <ArrowUpDown className="ml-1 h-4 w-4 opacity-50" />
     );
 
-    const isContactsColumn = field === 'contacts_count';
-
     return (
-        <th className={`px-4 py-3 ${isContactsColumn ? 'text-center' : ''}`}>
+        <th className={`px-4 py-3 ${className}`}>
             <button
-                className={`inline-flex items-center text-sm font-medium text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300 ${isContactsColumn ? 'justify-center' : ''}`}
+                className={`inline-flex items-center text-sm font-medium text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300 ${className}`}
                 onClick={() => onSort(field)}
             >
                 {label}
@@ -89,53 +74,21 @@ const SortHeader = ({ field, label, currentSortField, currentSortDirection, onSo
     );
 };
 
-// Function to convert text to title case
-function toTitleCase(text: string): string {
-    return text
-        .toLowerCase()
-        .split(' ')
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ');
-}
-
 const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Dashboard',
-        href: '/dashboard',
-    },
-    {
-        title: 'Companies',
-        href: '/companies',
-    },
+    { title: 'Dashboard', href: '/dashboard' },
+    { title: 'Companies', href: '/companies' },
 ];
 
-export default function CompaniesIndex({ companies, filters, filterOptions, sort }: CompaniesIndexProps) {
-    // Memoize filter props to prevent unnecessary re-renders
-    const initialFilters = useMemo(
-        () => ({
-            search: filters.search || '',
-            city: filters.city || 'all',
-            state: filters.state || 'all',
-        }),
-        [filters.search, filters.city, filters.state],
-    );
+export default function CompaniesIndex({ companies, filters, sort }: CompaniesIndexProps) {
+    const [search, setSearch] = useState(filters.search || '');
 
-    const memoizedFilterOptions = useMemo(
-        () => ({
-            cities: filterOptions.cities,
-            states: filterOptions.states,
-        }),
-        [filterOptions.cities, filterOptions.states],
-    );
-
-    // Handle sorting
     const handleSort = (field: string) => {
         const direction = sort.field === field && sort.direction === 'asc' ? 'desc' : 'asc';
 
         router.get(
             route('companies.index'),
             {
-                ...filters,
+                search: filters.search,
                 sort: field,
                 direction,
             },
@@ -146,6 +99,22 @@ export default function CompaniesIndex({ companies, filters, filterOptions, sort
             },
         );
     };
+
+    const applySearch = useCallback(() => {
+        router.get(
+            route('companies.index'),
+            { search },
+            {
+                preserveState: true,
+                preserveScroll: true,
+            },
+        );
+    }, [search]);
+
+    const clearSearch = useCallback(() => {
+        setSearch('');
+        router.get(route('companies.index'), {}, { preserveState: true, preserveScroll: true });
+    }, []);
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -161,109 +130,107 @@ export default function CompaniesIndex({ companies, filters, filterOptions, sort
                     </Button>
                 </div>
 
-                <CompanyFilters initialFilters={initialFilters} filterOptions={memoizedFilterOptions} />
+                <Card className="mb-4 p-4">
+                    <div className="flex max-w-[400px] flex-col space-y-4">
+                        <div className="flex items-center gap-2">
+                            <Search size={16} className="text-neutral-500" />
+                            <h2 className="text-sm font-medium">Search Companies</h2>
+                        </div>
+                        <div className="relative">
+                            <DebouncedInput
+                                type="text"
+                                placeholder="Search by company name..."
+                                value={search}
+                                onChange={(value) => setSearch(value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') applySearch();
+                                }}
+                                className="pr-8"
+                                debounceTime={500}
+                            />
+                            {search && (
+                                <button
+                                    type="button"
+                                    onClick={clearSearch}
+                                    className="absolute top-1/2 right-2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+                                >
+                                    <X size={16} />
+                                </button>
+                            )}
+                        </div>
+                        <div>
+                            <Button onClick={applySearch} size="sm">
+                                Apply
+                            </Button>
+                        </div>
+                    </div>
+                </Card>
 
                 <Card className="overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead>
                                 <tr className="border-b bg-neutral-50 text-left text-sm font-medium text-neutral-500 dark:border-neutral-700 dark:bg-neutral-800">
-                                    <th className="px-4 py-3">Actions</th>
+                                    <SortHeader
+                                        field="name"
+                                        label="Name"
+                                        currentSortField={sort.field}
+                                        currentSortDirection={sort.direction}
+                                        onSort={handleSort}
+                                    />
+                                    <SortHeader
+                                        field="territories_count"
+                                        label="Territories"
+                                        currentSortField={sort.field}
+                                        currentSortDirection={sort.direction}
+                                        onSort={handleSort}
+                                        className="text-center"
+                                    />
                                     <SortHeader
                                         field="contacts_count"
                                         label="Contacts"
                                         currentSortField={sort.field}
                                         currentSortDirection={sort.direction}
                                         onSort={handleSort}
+                                        className="text-center"
                                     />
-                                    <th className="px-4 py-3">Manufacturer</th>
-                                    <SortHeader
-                                        field="company_name"
-                                        label="Company Name"
-                                        currentSortField={sort.field}
-                                        currentSortDirection={sort.direction}
-                                        onSort={handleSort}
-                                    />
-                                    <SortHeader
-                                        field="city_or_region"
-                                        label="City/Region"
-                                        currentSortField={sort.field}
-                                        currentSortDirection={sort.direction}
-                                        onSort={handleSort}
-                                    />
-                                    <th className="px-4 py-3">State</th>
-                                    <th className="px-4 py-3">Zip Code</th>
-                                    <th className="px-4 py-3">Email</th>
-                                    <th className="px-4 py-3">Phone</th>
-                                    <th className="px-4 py-3">Website</th>
+                                    <th className="px-4 py-3">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-neutral-200 dark:divide-neutral-700">
                                 {companies.data.map((company) => (
                                     <tr key={company.id} className="hover:bg-neutral-100 dark:hover:bg-neutral-800">
-                                        <td className="px-4 py-3 whitespace-nowrap">
-                                            <div className="flex items-center gap-1">
-                                                {!company.deleted_at && (
-                                                    <>
-                                                        <Button size="sm" variant="ghost" className="flex items-center gap-1" asChild>
-                                                            <Link href={route('contacts.create', { company_id: company.id })}>
-                                                                <UserPlus size={16} />
-                                                                <span>Add Contact</span>
-                                                            </Link>
-                                                        </Button>
-                                                        <Button
-                                                            size="sm"
-                                                            variant="ghost"
-                                                            className="text-red-600 hover:text-red-700"
-                                                            onClick={() => {
-                                                                if (confirm(`Delete "${company.company_name}"? Contacts from this company will be excluded from future campaigns.`)) {
-                                                                    router.delete(route('companies.destroy', { company: company.id }));
-                                                                }
-                                                            }}
-                                                        >
-                                                            <Trash2 size={16} />
-                                                        </Button>
-                                                    </>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3 text-center text-sm font-medium whitespace-nowrap">
-                                            <Link
-                                                href={route('contacts.index', { company_id: company.id })}
-                                                className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
-                                            >
-                                                <Users size={14} />
-                                                <span>{company.contacts_count || 0}</span>
-                                            </Link>
-                                        </td>
-                                        <td className="px-4 py-3 text-sm whitespace-nowrap capitalize">{company.manufacturer}</td>
                                         <td className="px-4 py-3 text-sm font-medium whitespace-nowrap">
-                                            {toTitleCase(company.company_name)}
-                                            {company.deleted_at && <Badge className="ml-1 bg-red-100 text-red-800">Deleted</Badge>}
-                                        </td>
-                                        <td className="px-4 py-3 text-sm whitespace-nowrap">
-                                            {company.city_or_region ? toTitleCase(company.city_or_region) : '-'}
-                                        </td>
-                                        <td className="px-4 py-3 text-sm whitespace-nowrap">{company.state || '-'}</td>
-                                        <td className="px-4 py-3 text-sm whitespace-nowrap">
-                                            {company.zip_code ? company.zip_code.split('-')[0].substring(0, 5) : '-'}
-                                        </td>
-                                        <td className="px-4 py-3 text-sm whitespace-nowrap">{company.email || '-'}</td>
-                                        <td className="px-4 py-3 text-sm whitespace-nowrap">
-                                            {company.company_phone ? company.company_phone.split(' EXT')[0].split(' x')[0].split(' ext')[0] : '-'}
-                                        </td>
-                                        <td className="px-4 py-3 text-sm whitespace-nowrap">
-                                            {company.website ? (
-                                                <a
-                                                    href={company.website.startsWith('http') ? company.website : `https://${company.website}`}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
+                                            <div className="flex items-center gap-1.5">
+                                                <Link
+                                                    href={route('companies.show', company.id)}
                                                     className="text-blue-600 hover:underline dark:text-blue-400"
                                                 >
-                                                    {company.website}
-                                                </a>
-                                            ) : (
-                                                '-'
+                                                    {company.name}
+                                                </Link>
+                                                {company.deleted_at && <Badge className="bg-red-100 text-red-800">Deleted</Badge>}
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-3 text-center text-sm whitespace-nowrap">{company.territories_count || 0}</td>
+                                        <td className="px-4 py-3 text-center text-sm whitespace-nowrap">{company.contacts_count || 0}</td>
+                                        <td className="px-4 py-3 whitespace-nowrap">
+                                            {!company.deleted_at && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="text-red-600 hover:text-red-700"
+                                                    onClick={() => {
+                                                        if (
+                                                            confirm(
+                                                                `Delete "${company.name}"? Contacts from this company will be excluded from future campaigns.`,
+                                                            )
+                                                        ) {
+                                                            router.delete(route('companies.destroy', { company: company.id }));
+                                                        }
+                                                    }}
+                                                >
+                                                    <Trash2 size={16} />
+                                                </Button>
                                             )}
                                         </td>
                                     </tr>
@@ -271,21 +238,8 @@ export default function CompaniesIndex({ companies, filters, filterOptions, sort
 
                                 {companies.data.length === 0 && (
                                     <tr>
-                                        <td colSpan={10} className="px-4 py-6 text-center text-neutral-500">
-                                            {filters.search ||
-                                            (filters.city && filters.city !== 'all') ||
-                                            (filters.state && filters.state !== 'all') ? (
-                                                <div>
-                                                    <p>No companies found matching the selected filters:</p>
-                                                    <ul className="mt-1 list-inside list-disc">
-                                                        {filters.search && <li>Company Name: "{filters.search}"</li>}
-                                                        {filters.city && filters.city !== 'all' && <li>City: {toTitleCase(filters.city)}</li>}
-                                                        {filters.state && filters.state !== 'all' && <li>State: {filters.state}</li>}
-                                                    </ul>
-                                                </div>
-                                            ) : (
-                                                'No companies found'
-                                            )}
+                                        <td colSpan={4} className="px-4 py-6 text-center text-neutral-500">
+                                            {filters.search ? <p>No companies found matching "{filters.search}"</p> : 'No companies found'}
                                         </td>
                                     </tr>
                                 )}

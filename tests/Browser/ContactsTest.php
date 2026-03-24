@@ -2,8 +2,9 @@
 
 namespace Tests\Browser;
 
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Laravel\Dusk\Browser;
@@ -14,9 +15,6 @@ class ContactsTest extends DuskTestCase
 {
     use DatabaseTruncation;
 
-    /**
-     * Test that a user can view the contacts page when authenticated.
-     */
     public function test_authenticated_user_can_view_contacts(): void
     {
         $user = User::factory()->create();
@@ -28,9 +26,6 @@ class ContactsTest extends DuskTestCase
         });
     }
 
-    /**
-     * Test that a guest user is redirected to login when trying to access contacts.
-     */
     public function test_guest_user_is_redirected_to_login(): void
     {
         $this->browse(function (Browser $browser) {
@@ -40,17 +35,15 @@ class ContactsTest extends DuskTestCase
         });
     }
 
-    /**
-     * Test that contacts are displayed in the table.
-     */
     public function test_contacts_are_displayed_in_table(): void
     {
         $user = User::factory()->create();
-        $company = Company::factory()->create([
+        $territory = Territory::factory()->create([
             'manufacturer' => 'Test Manufacturer',
         ]);
+        $office = Office::factory()->create(['territory_id' => $territory->id]);
         $contacts = Contact::factory()->count(3)->create([
-            'company_id' => $company->id,
+            'office_id' => $office->id,
         ]);
 
         $this->browse(function (Browser $browser) use ($user, $contacts) {
@@ -64,24 +57,22 @@ class ContactsTest extends DuskTestCase
         });
     }
 
-    /**
-     * Test that the user can search for contacts.
-     */
     public function test_user_can_search_for_contacts(): void
     {
         $user = User::factory()->create();
-        $company = Company::factory()->create([
+        $territory = Territory::factory()->create([
             'manufacturer' => 'Test Manufacturer',
         ]);
+        $office = Office::factory()->create(['territory_id' => $territory->id]);
         $contact1 = Contact::factory()->create([
-            'company_id' => $company->id,
+            'office_id' => $office->id,
             'first_name' => 'Unique',
-            'last_name' => 'Person'.time(), // Ensure uniqueness
+            'last_name' => 'Person'.time(),
         ]);
         $contact2 = Contact::factory()->create([
-            'company_id' => $company->id,
+            'office_id' => $office->id,
             'first_name' => 'Another',
-            'last_name' => 'Contact'.time(), // Ensure uniqueness
+            'last_name' => 'Contact'.time(),
         ]);
 
         $this->browse(function (Browser $browser) use ($user, $contact1, $contact2) {
@@ -89,7 +80,6 @@ class ContactsTest extends DuskTestCase
                 ->visit('/contacts')
                 ->assertPathIs('/contacts');
 
-            // Verify the contacts were created in the database
             $this->assertDatabaseHas('contacts', [
                 'id' => $contact1->id,
                 'first_name' => $contact1->first_name,

@@ -2,8 +2,9 @@
 
 use App\Ai\Agents\EmailGuesser;
 use App\Ai\Agents\JobCategoryClassifier;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 
@@ -25,10 +26,11 @@ it('classifies job title categories', function () {
         ];
     });
 
-    $company = Company::factory()->create();
-    Contact::factory()->create(['id' => 1, 'company_id' => $company->id, 'job_title' => 'President', 'job_title_category' => null]);
-    Contact::factory()->create(['id' => 2, 'company_id' => $company->id, 'job_title' => 'Spec Sales Rep', 'job_title_category' => null]);
-    Contact::factory()->create(['id' => 3, 'company_id' => $company->id, 'job_title' => 'Controls', 'job_title_category' => 'Sales']);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    Contact::factory()->create(['id' => 1, 'office_id' => $office->id, 'job_title' => 'President', 'job_title_category' => null]);
+    Contact::factory()->create(['id' => 2, 'office_id' => $office->id, 'job_title' => 'Spec Sales Rep', 'job_title_category' => null]);
+    Contact::factory()->create(['id' => 3, 'office_id' => $office->id, 'job_title' => 'Controls', 'job_title_category' => 'Sales']);
 
     $this->artisan('app:enrich-contacts --classify-categories')
         ->assertSuccessful();
@@ -47,8 +49,9 @@ it('classifies categories in dry run without saving', function () {
         ];
     });
 
-    $company = Company::factory()->create();
-    Contact::factory()->create(['id' => 1, 'company_id' => $company->id, 'job_title' => 'President', 'job_title_category' => null]);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    Contact::factory()->create(['id' => 1, 'office_id' => $office->id, 'job_title' => 'President', 'job_title_category' => null]);
 
     $this->artisan('app:enrich-contacts --classify-categories --dry-run')
         ->assertSuccessful();
@@ -56,29 +59,29 @@ it('classifies categories in dry run without saving', function () {
     expect(Contact::find(1)->job_title_category)->toBeNull();
 });
 
-it('validates company websites', function () {
+it('validates territory websites', function () {
     Http::fake(['*' => Http::response('OK', 200)]);
 
-    $company = Company::factory()->create(['website' => 'https://example.com']);
+    $territory = Territory::factory()->create(['website' => 'https://example.com']);
 
     $this->artisan('app:enrich-contacts --validate-websites')
         ->assertSuccessful();
 
-    $company->refresh();
-    expect($company->website_status)->toBe('reachable');
-    expect($company->website_checked_at)->not->toBeNull();
+    $territory->refresh();
+    expect($territory->website_status)->toBe('reachable');
+    expect($territory->website_checked_at)->not->toBeNull();
 });
 
 it('validates websites in dry run without saving', function () {
     Http::fake(['*' => Http::response('OK', 200)]);
 
-    $company = Company::factory()->create(['website' => 'https://example.com']);
+    $territory = Territory::factory()->create(['website' => 'https://example.com']);
 
     $this->artisan('app:enrich-contacts --validate-websites --dry-run')
         ->assertSuccessful();
 
-    $company->refresh();
-    expect($company->website_status)->toBeNull();
+    $territory->refresh();
+    expect($territory->website_status)->toBeNull();
 });
 
 it('guesses missing emails', function () {
@@ -92,9 +95,10 @@ it('guesses missing emails', function () {
         ];
     });
 
-    $company = Company::factory()->create();
-    Contact::factory()->create(['id' => 1, 'company_id' => $company->id, 'first_name' => 'John', 'last_name' => 'Doe', 'email' => 'john.doe@acme.com']);
-    Contact::factory()->create(['id' => 2, 'company_id' => $company->id, 'first_name' => 'Jane', 'last_name' => 'Smith', 'email' => null]);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    Contact::factory()->create(['id' => 1, 'office_id' => $office->id, 'first_name' => 'John', 'last_name' => 'Doe', 'email' => 'john.doe@acme.com']);
+    Contact::factory()->create(['id' => 2, 'office_id' => $office->id, 'first_name' => 'Jane', 'last_name' => 'Smith', 'email' => null]);
 
     $this->artisan('app:enrich-contacts --guess-emails')
         ->assertSuccessful();
@@ -104,11 +108,12 @@ it('guesses missing emails', function () {
     expect($contact->email_source)->toBe('ai_guessed');
 });
 
-it('skips email guessing for companies with no reference emails', function () {
+it('skips email guessing for territories with no reference emails', function () {
     EmailGuesser::fake();
 
-    $company = Company::factory()->create();
-    Contact::factory()->create(['company_id' => $company->id, 'email' => null]);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    Contact::factory()->create(['office_id' => $office->id, 'email' => null]);
 
     $this->artisan('app:enrich-contacts --guess-emails')
         ->assertSuccessful();
@@ -116,12 +121,14 @@ it('skips email guessing for companies with no reference emails', function () {
     EmailGuesser::assertNeverPrompted();
 });
 
-it('marks contacts at unreachable companies as unusable', function () {
-    $unreachableCompany = Company::factory()->create(['website_status' => 'unreachable']);
-    $reachableCompany = Company::factory()->create(['website_status' => 'reachable']);
+it('marks contacts at unreachable territories as unusable', function () {
+    $unreachableTerritory = Territory::factory()->create(['website_status' => 'unreachable']);
+    $reachableTerritory = Territory::factory()->create(['website_status' => 'reachable']);
+    $unreachableOffice = Office::factory()->create(['territory_id' => $unreachableTerritory->id]);
+    $reachableOffice = Office::factory()->create(['territory_id' => $reachableTerritory->id]);
 
-    $unusableContact = Contact::factory()->create(['company_id' => $unreachableCompany->id, 'is_enrichment_unusable' => false]);
-    $usableContact = Contact::factory()->create(['company_id' => $reachableCompany->id, 'is_enrichment_unusable' => false]);
+    $unusableContact = Contact::factory()->create(['office_id' => $unreachableOffice->id, 'is_enrichment_unusable' => false]);
+    $usableContact = Contact::factory()->create(['office_id' => $reachableOffice->id, 'is_enrichment_unusable' => false]);
 
     $this->artisan('app:enrich-contacts --mark-unusable')
         ->assertSuccessful();
@@ -131,9 +138,10 @@ it('marks contacts at unreachable companies as unusable', function () {
 });
 
 it('nullifies placeholder email addresses', function () {
-    $company = Company::factory()->create();
-    $placeholder = Contact::factory()->create(['company_id' => $company->id, 'email' => 'info@example.com']);
-    $valid = Contact::factory()->create(['company_id' => $company->id, 'email' => 'john@acme.com']);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    $placeholder = Contact::factory()->create(['office_id' => $office->id, 'email' => 'info@example.com']);
+    $valid = Contact::factory()->create(['office_id' => $office->id, 'email' => 'john@acme.com']);
 
     $this->artisan('app:enrich-contacts --clean-emails')
         ->assertSuccessful();
@@ -143,8 +151,9 @@ it('nullifies placeholder email addresses', function () {
 });
 
 it('nullifies non-email strings', function () {
-    $company = Company::factory()->create();
-    $contact = Contact::factory()->create(['company_id' => $company->id, 'email' => 'not-an-email']);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id, 'email' => 'not-an-email']);
 
     $this->artisan('app:enrich-contacts --clean-emails')
         ->assertSuccessful();
@@ -153,8 +162,9 @@ it('nullifies non-email strings', function () {
 });
 
 it('does not nullify legitimate emails with domains containing invalid domain substrings', function () {
-    $company = Company::factory()->create();
-    $contact = Contact::factory()->create(['company_id' => $company->id, 'email' => 'rich@lightsourceindiana.com']);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id, 'email' => 'rich@lightsourceindiana.com']);
 
     $this->artisan('app:enrich-contacts --clean-emails')
         ->assertSuccessful();
@@ -163,8 +173,9 @@ it('does not nullify legitimate emails with domains containing invalid domain su
 });
 
 it('cleans emails in dry run without saving', function () {
-    $company = Company::factory()->create();
-    $contact = Contact::factory()->create(['company_id' => $company->id, 'email' => 'info@example.com']);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id, 'email' => 'info@example.com']);
 
     $this->artisan('app:enrich-contacts --clean-emails --dry-run')
         ->assertSuccessful();
@@ -189,8 +200,9 @@ it('runs all tasks with --all flag', function () {
     });
     Http::fake(['*' => Http::response('OK', 200)]);
 
-    $company = Company::factory()->create(['website' => 'https://example.com']);
-    Contact::factory()->create(['id' => 1, 'company_id' => $company->id, 'job_title' => 'Sales Rep']);
+    $territory = Territory::factory()->create(['website' => 'https://example.com']);
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    Contact::factory()->create(['id' => 1, 'office_id' => $office->id, 'job_title' => 'Sales Rep']);
 
     $this->artisan('app:enrich-contacts --all')
         ->assertSuccessful();

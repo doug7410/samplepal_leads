@@ -48,8 +48,8 @@ class DashboardController extends Controller
         $openRate = $totalSent > 0 ? round(($totalOpened / $totalSent) * 100, 1) : 0;
 
         // Contact pipeline breakdown
-        $pipelineBreakdown = Contact::whereHas('company', function ($query) use ($userId) {
-            $query->where('user_id', $userId);
+        $pipelineBreakdown = Contact::whereHas('office.territory', function ($query) use ($userId) {
+            $query->whereHas('company', fn ($q) => $q->where('user_id', $userId));
         })
             ->select('deal_status', DB::raw('count(*) as count'))
             ->groupBy('deal_status')
@@ -57,16 +57,16 @@ class DashboardController extends Controller
             ->toArray();
 
         // Contacts needing follow-up (contacted but not responded/in_progress/closed)
-        $needsFollowUp = Contact::whereHas('company', function ($query) use ($userId) {
-            $query->where('user_id', $userId);
+        $needsFollowUp = Contact::whereHas('office.territory', function ($query) use ($userId) {
+            $query->whereHas('company', fn ($q) => $q->where('user_id', $userId));
         })
             ->where('deal_status', DealStatus::Contacted)
             ->where('has_unsubscribed', false)
             ->count();
 
         // Leads available (none status, not unsubscribed, has email)
-        $availableLeads = Contact::whereHas('company', function ($query) use ($userId) {
-            $query->where('user_id', $userId);
+        $availableLeads = Contact::whereHas('office.territory', function ($query) use ($userId) {
+            $query->whereHas('company', fn ($q) => $q->where('user_id', $userId));
         })
             ->where('deal_status', DealStatus::None)
             ->where('has_unsubscribed', false)

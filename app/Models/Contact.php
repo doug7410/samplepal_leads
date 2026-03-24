@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Contact extends Model
@@ -21,7 +22,7 @@ class Contact extends Model
      * @var array<string>
      */
     protected $fillable = [
-        'company_id',
+        'office_id',
         'first_name',
         'last_name',
         'email',
@@ -30,6 +31,8 @@ class Contact extends Model
         'office_phone',
         'job_title',
         'job_title_category',
+        'categorization_approved',
+        'is_champion',
         'has_been_contacted',
         'has_unsubscribed',
         'unsubscribed_at',
@@ -45,6 +48,8 @@ class Contact extends Model
     protected function casts(): array
     {
         return [
+            'categorization_approved' => 'boolean',
+            'is_champion' => 'boolean',
             'has_been_contacted' => 'boolean',
             'has_unsubscribed' => 'boolean',
             'unsubscribed_at' => 'datetime',
@@ -63,12 +68,9 @@ class Contact extends Model
         $query->where('is_enrichment_unusable', false);
     }
 
-    /**
-     * Get the company that the contact belongs to.
-     */
-    public function company(): BelongsTo
+    public function office(): BelongsTo
     {
-        return $this->belongsTo(Company::class);
+        return $this->belongsTo(Office::class);
     }
 
     /**
@@ -104,5 +106,25 @@ class Contact extends Model
     public function sequenceContacts(): HasMany
     {
         return $this->hasMany(SequenceContact::class);
+    }
+
+    public function categorizations(): HasMany
+    {
+        return $this->hasMany(ContactCategorization::class);
+    }
+
+    public function latestCategorization(): HasOne
+    {
+        return $this->hasOne(ContactCategorization::class)->latestOfMany();
+    }
+
+    public function championAssessments(): HasMany
+    {
+        return $this->hasMany(ChampionAssessment::class);
+    }
+
+    public function latestChampionAssessment(): HasOne
+    {
+        return $this->hasOne(ChampionAssessment::class)->latestOfMany();
     }
 }

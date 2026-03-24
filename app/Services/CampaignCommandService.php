@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
-use App\Commands\Campaigns\AddCompaniesCommand;
 use App\Commands\Campaigns\AddContactsCommand;
+use App\Commands\Campaigns\AddTerritoriesCommand;
 use App\Commands\Campaigns\PauseCampaignCommand;
-use App\Commands\Campaigns\RemoveCompaniesCommand;
 use App\Commands\Campaigns\RemoveContactsCommand;
+use App\Commands\Campaigns\RemoveTerritoriesCommand;
 use App\Commands\Campaigns\ResumeCampaignCommand;
 use App\Commands\Campaigns\ScheduleCampaignCommand;
 use App\Commands\Campaigns\SendCampaignCommand;
@@ -114,25 +114,25 @@ class CampaignCommandService
     }
 
     /**
-     * Add companies to a campaign
+     * Add territories to a campaign
      *
-     * @return int Number of companies added
+     * @return int Number of territories added
      */
-    public function addCompanies(Campaign $campaign, array $companyIds): int
+    public function addTerritories(Campaign $campaign, array $territoryIds): int
     {
-        $command = new AddCompaniesCommand($campaign, $companyIds);
+        $command = new AddTerritoriesCommand($campaign, $territoryIds);
 
         return $this->invoker->execute($command);
     }
 
     /**
-     * Remove companies from a campaign
+     * Remove territories from a campaign
      *
-     * @return int Number of companies removed
+     * @return int Number of territories removed
      */
-    public function removeCompanies(Campaign $campaign, array $companyIds): int
+    public function removeTerritories(Campaign $campaign, array $territoryIds): int
     {
-        $command = new RemoveCompaniesCommand($campaign, $companyIds);
+        $command = new RemoveTerritoriesCommand($campaign, $territoryIds);
 
         return $this->invoker->execute($command);
     }

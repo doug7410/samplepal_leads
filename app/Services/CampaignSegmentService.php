@@ -31,18 +31,18 @@ class CampaignSegmentService
                 ]));
             }
 
-            // Group contacts by company, then distribute company groups across segments
-            // so all contacts from the same company stay in one segment
-            $contacts = $campaign->campaignContacts()->with('contact:id,company_id')->orderBy('id')->get();
+            // Group contacts by territory, then distribute territory groups across segments
+            // so all contacts from the same territory stay in one segment
+            $contacts = $campaign->campaignContacts()->with('contact:id,office_id')->orderBy('id')->get();
 
-            $companyGroups = $contacts->groupBy(fn (CampaignContact $cc) => $cc->contact->company_id ?? 0)
+            $territoryGroups = $contacts->groupBy(fn (CampaignContact $cc) => $cc->contact->office_id ?? 0)
                 ->sortByDesc->count()
                 ->values();
 
-            // Assign each company group to the segment with the fewest contacts (greedy balancing)
+            // Assign each territory group to the segment with the fewest contacts (greedy balancing)
             $segmentCounts = array_fill_keys($segments->pluck('id')->all(), 0);
 
-            foreach ($companyGroups as $group) {
+            foreach ($territoryGroups as $group) {
                 $targetSegmentId = array_keys($segmentCounts, min($segmentCounts))[0];
                 CampaignContact::whereIn('id', $group->pluck('id'))
                     ->update(['campaign_segment_id' => $targetSegmentId]);

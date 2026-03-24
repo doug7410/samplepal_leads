@@ -2,21 +2,21 @@
 
 namespace App\Repositories;
 
-use App\Models\Company;
+use App\Models\Territory;
 use Illuminate\Support\Collection;
 
-class EloquentCompanyRepository extends EloquentRepository implements CompanyRepositoryInterface
+class EloquentTerritoryRepository extends EloquentRepository implements TerritoryRepositoryInterface
 {
     /**
-     * EloquentCompanyRepository constructor.
+     * EloquentTerritoryRepository constructor.
      */
-    public function __construct(Company $model)
+    public function __construct(Territory $model)
     {
         parent::__construct($model);
     }
 
     /**
-     * Find companies by manufacturer
+     * Find territories by manufacturer
      */
     public function findByManufacturer(string $manufacturer): Collection
     {
@@ -24,20 +24,18 @@ class EloquentCompanyRepository extends EloquentRepository implements CompanyRep
     }
 
     /**
-     * Search companies by name
+     * Search territories by name
      */
     public function search(string $searchTerm): Collection
     {
         return $this->model
-            ->where('company_name', 'like', "%{$searchTerm}%")
+            ->where('name', 'like', "%{$searchTerm}%")
             ->orWhere('manufacturer', 'like', "%{$searchTerm}%")
-            ->orWhere('city_or_region', 'like', "%{$searchTerm}%")
-            ->orWhere('state', 'like', "%{$searchTerm}%")
             ->get();
     }
 
     /**
-     * Get companies with counts of their contacts
+     * Get territories with counts of their contacts
      */
     public function getWithContactCounts(): Collection
     {

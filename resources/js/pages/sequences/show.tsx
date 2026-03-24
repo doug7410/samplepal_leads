@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type Company, type Contact, type Sequence, type SequenceStats } from '@/types';
+import { type BreadcrumbItem, type Contact, type Sequence, type SequenceStats, type Territory } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { CheckCircle, ChevronLeft, Clock, Pause, PenLine, Play, Trash2, UserPlus, Users, XCircle } from 'lucide-react';
 import { useState } from 'react';
@@ -12,7 +12,7 @@ interface SequenceShowProps {
     sequence: Sequence;
     statistics: SequenceStats;
     contacts?: Contact[];
-    companies?: Company[];
+    territories?: Territory[];
 }
 
 const statusBadge = {
@@ -249,7 +249,7 @@ export default function SequenceShow({ sequence, statistics }: SequenceShowProps
                                 <thead>
                                     <tr className="border-b">
                                         <th className="px-3 py-2 text-left">Contact</th>
-                                        <th className="px-3 py-2 text-left">Company</th>
+                                        <th className="px-3 py-2 text-left">Territory</th>
                                         <th className="px-3 py-2 text-left">Status</th>
                                         <th className="px-3 py-2 text-left">Current Step</th>
                                         <th className="px-3 py-2 text-left">Next Send</th>
@@ -263,7 +263,7 @@ export default function SequenceShow({ sequence, statistics }: SequenceShowProps
                                                 {sc.contact?.first_name} {sc.contact?.last_name}
                                                 <div className="text-xs text-gray-500">{sc.contact?.email}</div>
                                             </td>
-                                            <td className="px-3 py-2">{sc.contact?.company?.company_name}</td>
+                                            <td className="px-3 py-2">{sc.contact?.office?.territory?.name}</td>
                                             <td className="px-3 py-2">
                                                 <Badge className={contactStatusBadge[sc.status]?.color || 'bg-gray-100'}>
                                                     {contactStatusBadge[sc.status]?.label || sc.status}

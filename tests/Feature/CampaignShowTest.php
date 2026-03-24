@@ -2,15 +2,17 @@
 
 use App\Models\Campaign;
 use App\Models\CampaignContact;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Office;
+use App\Models\Territory;
 use App\Models\User;
 
 it('loads the campaign show page when a campaign contact has a deleted contact', function () {
     $user = User::factory()->create();
-    $company = Company::factory()->create();
-    $contact = Contact::factory()->create(['company_id' => $company->id]);
-    $deletedContact = Contact::factory()->create(['company_id' => $company->id]);
+    $territory = Territory::factory()->create();
+    $office = Office::factory()->create(['territory_id' => $territory->id]);
+    $contact = Contact::factory()->create(['office_id' => $office->id]);
+    $deletedContact = Contact::factory()->create(['office_id' => $office->id]);
 
     $campaign = Campaign::factory()->create(['user_id' => $user->id]);
 
@@ -26,7 +28,6 @@ it('loads the campaign show page when a campaign contact has a deleted contact',
         'status' => CampaignContact::STATUS_PENDING,
     ]);
 
-    // Delete the contact to simulate an orphaned campaign_contact
     $deletedContact->deleteQuietly();
 
     $response = $this->actingAs($user)->get(route('campaigns.show', $campaign));

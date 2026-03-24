@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Contact;
+use App\Models\Territory;
 use App\Services\MailServiceInterface;
 use Illuminate\Support\Facades\Log;
 
@@ -40,9 +41,6 @@ class MockMailService implements MailServiceInterface
         return $this;
     }
 
-    /**
-     * Send an email
-     */
     public function sendEmail(Campaign $campaign, Contact $contact, array $options = []): ?string
     {
         if ($this->throwException) {
@@ -53,7 +51,6 @@ class MockMailService implements MailServiceInterface
             return null;
         }
 
-        // Find or create campaign contact
         $campaignContact = CampaignContact::firstOrCreate(
             [
                 'campaign_id' => $campaign->id,
@@ -64,14 +61,12 @@ class MockMailService implements MailServiceInterface
             ]
         );
 
-        // Only proceed if status is pending
         if ($campaignContact->status !== 'pending') {
             Log::info("Campaign contact #{$campaignContact->id} is not pending, skipping");
 
             return null;
         }
 
-        // Update the campaign contact record
         $campaignContact->status = 'sent';
         $campaignContact->sent_at = now();
         $campaignContact->message_id = $this->messageId;
@@ -80,32 +75,22 @@ class MockMailService implements MailServiceInterface
         return $this->messageId;
     }
 
-    /**
-     * Send an email to all contacts in a company
-     *
-     * @param  Campaign  $campaign  Campaign containing email content and subject
-     * @param  \App\Models\Company  $company  Company whose contacts should receive the email
-     * @param  array  $options  Additional options for email sending
-     * @return array Array of contact IDs mapped to message IDs or null values
-     */
-    public function sendEmailToCompany(Campaign $campaign, \App\Models\Company $company, array $options = []): array
+    public function sendEmailToTerritory(Campaign $campaign, Territory $territory, array $options = []): array
     {
         $results = [];
 
-        // Get all contacts for the company
-        $contacts = $company->contacts()
+        $contacts = $territory->contacts()
             ->whereNotNull('email')
             ->get();
 
         if ($contacts->isEmpty()) {
-            Log::warning("No valid contacts found for company #{$company->id} ({$company->name})");
+            Log::warning("No valid contacts found for territory #{$territory->id} ({$territory->name})");
 
             return $results;
         }
 
-        Log::info("Sending campaign #{$campaign->id} to {$contacts->count()} contacts in company #{$company->id} ({$company->name})");
+        Log::info("Sending campaign #{$campaign->id} to {$contacts->count()} contacts in territory #{$territory->id} ({$territory->name})");
 
-        // Send email to each contact
         foreach ($contacts as $contact) {
             try {
                 $messageId = $this->sendEmail($campaign, $contact, $options);
@@ -119,12 +104,8 @@ class MockMailService implements MailServiceInterface
         return $results;
     }
 
-    /**
-     * Verify a tracking token
-     */
     public function verifyTrackingToken(string $token, int $campaignId, int $contactId): bool
     {
-        // Just return true for valid-token, false otherwise
         return $token === 'valid-token';
     }
 }

@@ -3,8 +3,8 @@
 namespace Tests\Unit\Models;
 
 use App\Models\Campaign;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Territory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -48,11 +48,11 @@ class CampaignTest extends TestCase
     }
 
     /** @test */
-    public function it_can_get_company_ids_for_company_campaigns()
+    public function it_can_get_territory_ids_for_company_campaigns()
     {
         $user = User::factory()->create();
-        $company1 = Company::factory()->create(['user_id' => $user->id]);
-        $company2 = Company::factory()->create(['user_id' => $user->id]);
+        $territory1 = Territory::factory()->create();
+        $territory2 = Territory::factory()->create();
 
         $campaign = Campaign::factory()
             ->companyCampaign()
@@ -60,45 +60,39 @@ class CampaignTest extends TestCase
                 'user_id' => $user->id,
             ]);
 
-        // Associate companies with campaign
-        $campaign->companies()->attach([$company1->id, $company2->id]);
+        $campaign->territories()->attach([$territory1->id, $territory2->id]);
 
-        $this->assertCount(2, $campaign->companies);
-        $this->assertTrue($campaign->companies->contains($company1));
-        $this->assertTrue($campaign->companies->contains($company2));
+        $this->assertCount(2, $campaign->territories);
+        $this->assertTrue($campaign->territories->contains($territory1));
+        $this->assertTrue($campaign->territories->contains($territory2));
     }
 
     /** @test */
     public function it_supports_both_contact_and_company_types_with_proper_relationships()
     {
         $user = User::factory()->create();
-        $company = Company::factory()->create(['user_id' => $user->id]);
+        $territory = Territory::factory()->create();
         $contact1 = Contact::factory()->create(['user_id' => $user->id]);
         $contact2 = Contact::factory()->create(['user_id' => $user->id]);
 
-        // Create a contact-type campaign
         $contactCampaign = Campaign::factory()->create([
             'user_id' => $user->id,
         ]);
 
-        // Create a company-type campaign
         $companyCampaign = Campaign::factory()
             ->companyCampaign()
             ->create([
                 'user_id' => $user->id,
             ]);
 
-        // Associate contacts with contact campaign
         $contactCampaign->contacts()->attach([$contact1->id, $contact2->id]);
 
-        // Associate company with company campaign
-        $companyCampaign->companies()->attach([$company->id]);
+        $companyCampaign->territories()->attach([$territory->id]);
 
-        // Assertions
         $this->assertEquals('contact', $contactCampaign->type);
         $this->assertEquals('company', $companyCampaign->type);
 
         $this->assertCount(2, $contactCampaign->contacts);
-        $this->assertCount(1, $companyCampaign->companies);
+        $this->assertCount(1, $companyCampaign->territories);
     }
 }

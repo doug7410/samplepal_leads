@@ -2,7 +2,7 @@
 
 namespace App\Agents;
 
-use App\Models\Company;
+use App\Models\Territory;
 use JsonException;
 
 class CustomerResearchAgent
@@ -12,16 +12,13 @@ class CustomerResearchAgent
      */
     private function fixWebsiteUrl(string $website): string
     {
-        // Check if the website is actually an email address
         if (str_starts_with($website, 'mailto:')) {
-            // Extract domain from email
             preg_match('/mailto:.*@(.+)/', $website, $matches);
             if (isset($matches[1])) {
                 return 'https://'.$matches[1];
             }
         }
 
-        // Fix URLs without http/https protocol
         if (! str_starts_with($website, 'http://') && ! str_starts_with($website, 'https://')) {
             return 'https://'.$website;
         }
@@ -30,37 +27,31 @@ class CustomerResearchAgent
     }
 
     /**
-     * Research contacts for a specific company
+     * Research contacts for a specific territory
      *
      * @return array The formatted contacts data
      */
-    public function researchByCompany(Company $company): array
+    public function researchByTerritory(Territory $territory): array
     {
         $contactResearcherPrompt = file_get_contents(app_path('Prompts/contact_researcher_prompt.txt'));
-        $fixedWebsite = $this->fixWebsiteUrl($company->website);
+        $fixedWebsite = $this->fixWebsiteUrl($territory->website);
 
-        // Get company location data
-        $address = trim($company->address_line_1.' '.$company->address_line_2);
-        $location = trim($company->city_or_region);
+        $address = trim($territory->address_line_1.' '.$territory->address_line_2);
+        $location = trim($territory->city_or_region);
 
-        // Replace placeholders in the prompt
         $personalizedPrompt = str_replace(
             ['{website}', '{address}', '{location}'],
             [$fixedWebsite, $address, $location],
             $contactResearcherPrompt
         );
 
-        // Write personalized prompt to a temporary file with a stable name
         $promptFilePath = '/tmp/samplepal_prompt.txt';
         file_put_contents($promptFilePath, $personalizedPrompt);
 
-        // Get full path to the claude executable
         $claudePath = '/Users/dougsteinberg/.claude/local/claude';
 
-        // Build the command to run claude with the prompt file and allow all necessary tools
         $allowedTools = 'Playwright WebFetch WebSearch Bash Task';
 
-        // Create a temporary config file for MCP Playwright
         $mcpConfigPath = '/tmp/samplepal_mcp_config.json';
         $mcpConfig = [
             'browser' => [
@@ -72,7 +63,6 @@ class CustomerResearchAgent
         ];
         file_put_contents($mcpConfigPath, json_encode($mcpConfig, JSON_PRETTY_PRINT));
 
-        // Create a complete script with environment variables set properly
         $scriptContent = <<<SCRIPT
 #!/bin/bash
 export MCP_PLAYWRIGHT_HEADED=1
@@ -86,40 +76,33 @@ export PLAYWRIGHT_BROWSERS_PATH=0
 cat {$promptFilePath} | {$claudePath} --print --output-format text --allowedTools '{$allowedTools}'
 SCRIPT;
 
-        // Save the full script to a file
         $commandFilePath = '/tmp/samplepal_claude_command.sh';
         file_put_contents($commandFilePath, $scriptContent);
         chmod($commandFilePath, 0755);
 
-        // Use bash to execute the script directly
         $claudeCommand = "bash {$commandFilePath}";
         chmod($commandFilePath, 0755);
 
-        // Execute the command
         exec($claudeCommand, $output, $returnCode);
 
         if ($returnCode !== 0) {
             throw new \RuntimeException("Error running Claude CLI command (code: {$returnCode})");
         }
 
-        // Join all output lines
         $fullOutput = implode("\n", $output);
 
-        // Extract JSON data from the output using regex
         if (preg_match('/```json(.*?)```/s', $fullOutput, $matches)) {
             $jsonData = trim($matches[1]);
 
             try {
-                // Parse the JSON data
                 $data = json_decode($jsonData, true, 512, JSON_THROW_ON_ERROR);
 
                 if (isset($data['contacts']) && is_array($data['contacts'])) {
                     $formattedContacts = [];
 
                     foreach ($data['contacts'] as $contactData) {
-                        // Map the contact data to the database fields
                         $contact = [
-                            'company_id' => $company->id,
+                            'territory_id' => $territory->id,
                             'first_name' => $contactData['first_name'] ?? '',
                             'last_name' => $contactData['last_name'] ?? '',
                             'email' => $contactData['email'] ?? '',
@@ -128,7 +111,6 @@ SCRIPT;
                             'relevance_score' => $contactData['relevance_score'] ?? null,
                         ];
 
-                        // Handle phone fields based on phone type
                         if (! empty($contactData['phone'])) {
                             $phoneType = strtolower($contactData['phone_type'] ?? '');
                             if ($phoneType === 'cell') {
@@ -136,12 +118,10 @@ SCRIPT;
                             } elseif ($phoneType === 'office') {
                                 $contact['office_phone'] = $contactData['phone'];
                             } else {
-                                // Default to cell phone if type is unknown
                                 $contact['cell_phone'] = $contactData['phone'];
                             }
                         }
 
-                        // Build notes with additional context
                         $notes = [];
 
                         if (! empty($contactData['notes'])) {

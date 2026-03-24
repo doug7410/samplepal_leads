@@ -13,9 +13,6 @@ class CompaniesTest extends DuskTestCase
 {
     use DatabaseTruncation;
 
-    /**
-     * Test that a user can view the companies page when authenticated.
-     */
     public function test_authenticated_user_can_view_companies(): void
     {
         $user = User::factory()->create();
@@ -27,9 +24,6 @@ class CompaniesTest extends DuskTestCase
         });
     }
 
-    /**
-     * Test that a guest user is redirected to login when trying to access companies.
-     */
     public function test_guest_user_is_redirected_to_login(): void
     {
         $this->browse(function (Browser $browser) {
@@ -39,46 +33,34 @@ class CompaniesTest extends DuskTestCase
         });
     }
 
-    /**
-     * Test that companies are displayed in the table.
-     */
     public function test_companies_are_displayed_in_table(): void
     {
         $user = User::factory()->create();
 
-        // Create a company with a very specific name we can search for
         $company = Company::factory()->create([
-            'manufacturer' => 'Test Manufacturer',
-            'company_name' => 'TestCompanyXYZ'.time(),
+            'name' => 'TestCompanyXYZ'.time(),
         ]);
 
         $this->browse(function (Browser $browser) use ($user, $company) {
             $browser->loginAs($user)
                 ->visit('/companies')
-                // Just check we're on the companies page
                 ->assertPathIs('/companies');
 
-            // Verify the company was created in the database
             $this->assertDatabaseHas('companies', [
                 'id' => $company->id,
-                'company_name' => $company->company_name,
+                'name' => $company->name,
             ]);
         });
     }
 
-    /**
-     * Test that the user can search for companies.
-     */
     public function test_user_can_search_for_companies(): void
     {
         $user = User::factory()->create();
         $company1 = Company::factory()->create([
-            'company_name' => 'UniqueXYZ Test Company',
-            'manufacturer' => 'Test Manufacturer',
+            'name' => 'UniqueXYZ Test Company',
         ]);
         $company2 = Company::factory()->create([
-            'company_name' => 'Another ABC Company',
-            'manufacturer' => 'Test Manufacturer',
+            'name' => 'Another ABC Company',
         ]);
 
         $this->browse(function (Browser $browser) use ($user, $company1, $company2) {
@@ -86,15 +68,14 @@ class CompaniesTest extends DuskTestCase
                 ->visit('/companies')
                 ->assertPathIs('/companies');
 
-            // Verify the companies were created in the database
             $this->assertDatabaseHas('companies', [
                 'id' => $company1->id,
-                'company_name' => $company1->company_name,
+                'name' => $company1->name,
             ]);
 
             $this->assertDatabaseHas('companies', [
                 'id' => $company2->id,
-                'company_name' => $company2->company_name,
+                'name' => $company2->name,
             ]);
         });
     }

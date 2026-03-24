@@ -4,20 +4,20 @@ namespace App\Repositories;
 
 use Illuminate\Support\Collection;
 
-interface CompanyRepositoryInterface extends RepositoryInterface
+interface TerritoryRepositoryInterface extends RepositoryInterface
 {
     /**
-     * Find companies by manufacturer
+     * Find territories by manufacturer
      */
     public function findByManufacturer(string $manufacturer): Collection;
 
     /**
-     * Search companies by name
+     * Search territories by name
      */
     public function search(string $searchTerm): Collection;
 
     /**
-     * Get companies with counts of their contacts
+     * Get territories with counts of their contacts
      */
     public function getWithContactCounts(): Collection;
 }

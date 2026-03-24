@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Enums\DealStatus;
-use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Sequence;
+use App\Models\Territory;
 use App\Services\SequenceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,16 +44,16 @@ class SequenceController extends Controller
 
     public function create(): Response
     {
-        $companies = Company::has('contacts')->orderBy('company_name')->get();
-        $contacts = Contact::with('company')
-            ->whereHas('company')
+        $territories = Territory::has('offices.contacts')->orderBy('name')->get();
+        $contacts = Contact::with('office.territory')
+            ->whereHas('office')
             ->whereNotNull('email')
             ->where('has_unsubscribed', false)
             ->where('deal_status', '!=', DealStatus::ClosedWon)
             ->get();
 
         return Inertia::render('sequences/create', [
-            'companies' => $companies,
+            'territories' => $territories,
             'contacts' => $contacts,
         ]);
     }
@@ -82,7 +82,7 @@ class SequenceController extends Controller
 
     public function show(Sequence $sequence): Response
     {
-        $sequence->load(['steps', 'sequenceContacts.contact.company']);
+        $sequence->load(['steps', 'sequenceContacts.contact.office.territory']);
 
         $statistics = $this->sequenceService->getStatistics($sequence);
 
@@ -96,7 +96,7 @@ class SequenceController extends Controller
     {
         if ($sequence->status === Sequence::STATUS_ACTIVE) {
             return Inertia::render('sequences/show', [
-                'sequence' => $sequence->load(['steps', 'sequenceContacts.contact.company']),
+                'sequence' => $sequence->load(['steps', 'sequenceContacts.contact.office.territory']),
                 'statistics' => $this->sequenceService->getStatistics($sequence),
                 'error' => 'Active sequences cannot be edited. Pause the sequence first.',
             ]);
@@ -104,9 +104,9 @@ class SequenceController extends Controller
 
         $sequence->load('steps');
 
-        $companies = Company::has('contacts')->orderBy('company_name')->get();
-        $contacts = Contact::with('company')
-            ->whereHas('company')
+        $territories = Territory::has('offices.contacts')->orderBy('name')->get();
+        $contacts = Contact::with('office.territory')
+            ->whereHas('office')
             ->whereNotNull('email')
             ->where('has_unsubscribed', false)
             ->where('deal_status', '!=', DealStatus::ClosedWon)
@@ -114,7 +114,7 @@ class SequenceController extends Controller
 
         return Inertia::render('sequences/edit', [
             'sequence' => $sequence,
-            'companies' => $companies,
+            'territories' => $territories,
             'contacts' => $contacts,
         ]);
     }

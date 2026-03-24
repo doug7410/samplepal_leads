@@ -3,11 +3,11 @@
 namespace App\Services;
 
 use App\Helpers\RecipientsFormatter;
-use App\Jobs\SendCompanyCampaignEmailJob;
+use App\Jobs\SendTerritoryCampaignEmailJob;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
-use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Territory;
 use Illuminate\Support\Facades\DB;
 
 class CampaignService
@@ -56,8 +56,9 @@ class CampaignService
             $query = Contact::query();
 
             // Apply filters
-            if (! empty($filterCriteria['company_id'])) {
-                $query->where('company_id', $filterCriteria['company_id']);
+            if (! empty($filterCriteria['territory_id'])) {
+                $officeIds = \App\Models\Office::where('territory_id', $filterCriteria['territory_id'])->pluck('id');
+                $query->whereIn('office_id', $officeIds);
             }
 
             if (! empty($filterCriteria['relevance_min'])) {
@@ -68,7 +69,7 @@ class CampaignService
                 $query->whereNotIn('deal_status', (array) $filterCriteria['exclude_deal_status']);
             }
 
-            $query->whereHas('company')
+            $query->whereHas('office.territory')
                 ->whereNotNull('email')
                 ->where('has_unsubscribed', false)
                 ->whereNotIn('id', function ($subquery) use ($campaign) {
@@ -108,7 +109,7 @@ class CampaignService
     {
         return DB::transaction(function () use ($campaign, $contactIds) {
             $contacts = Contact::whereIn('id', $contactIds)
-                ->whereHas('company')
+                ->whereHas('office.territory')
                 ->whereNotNull('email')
                 ->where('has_unsubscribed', false)
                 ->whereNotIn('id', function ($query) use ($campaign) {
@@ -170,63 +171,61 @@ class CampaignService
     }
 
     /**
-     * Add companies to a campaign.
+     * Add territories to a campaign.
      *
-     * @return int Number of companies added
+     * @return int Number of territories added
      */
-    public function addCompanies(Campaign $campaign, array $companyIds): int
+    public function addTerritories(Campaign $campaign, array $territoryIds): int
     {
-        return DB::transaction(function () use ($campaign, $companyIds) {
-            // Find companies not already in the campaign
-            $companies = Company::whereIn('id', $companyIds)
+        return DB::transaction(function () use ($campaign, $territoryIds) {
+            // Find territories not already in the campaign
+            $territories = Territory::whereIn('id', $territoryIds)
                 ->whereNotIn('id', function ($query) use ($campaign) {
-                    $query->select('company_id')
-                        ->from('campaign_companies')
+                    $query->select('territory_id')
+                        ->from('campaign_territories')
                         ->where('campaign_id', $campaign->id);
                 })
                 ->get();
 
             // Add them to the campaign
-            if ($companies->isNotEmpty()) {
-                $campaign->companies()->attach($companies->pluck('id')->toArray());
+            if ($territories->isNotEmpty()) {
+                $campaign->territories()->attach($territories->pluck('id')->toArray());
             }
 
-            return $companies->count();
+            return $territories->count();
         });
     }
 
     /**
-     * Remove companies from a campaign.
+     * Remove territories from a campaign.
      *
-     * @return int Number of companies removed
+     * @return int Number of territories removed
      */
-    public function removeCompanies(Campaign $campaign, array $companyIds): int
+    public function removeTerritories(Campaign $campaign, array $territoryIds): int
     {
-        return DB::transaction(function () use ($campaign, $companyIds) {
-            return $campaign->companies()->detach($companyIds);
+        return DB::transaction(function () use ($campaign, $territoryIds) {
+            return $campaign->territories()->detach($territoryIds);
         });
     }
 
     /**
-     * Prepare all contacts from associated companies for processing in a company campaign.
+     * Prepare all contacts from associated territories for processing in a territory campaign.
      *
      * @return int Number of contacts added to the campaign
      */
-    public function prepareCompanyContactsForProcessing(Campaign $campaign): int
+    public function prepareTerritoryContactsForProcessing(Campaign $campaign): int
     {
         return DB::transaction(function () use ($campaign) {
-            // Make sure this is a company campaign
             if ($campaign->type !== Campaign::TYPE_COMPANY) {
                 return 0;
             }
 
             $contactsAdded = 0;
 
-            // Get all companies associated with this campaign
-            $companies = $campaign->companies;
+            $territories = $campaign->territories;
 
-            foreach ($companies as $company) {
-                $contacts = $company->contacts()
+            foreach ($territories as $territory) {
+                $contacts = $territory->contacts()
                     ->whereNotNull('email')
                     ->where('has_unsubscribed', false)
                     ->whereNotIn('id', function ($query) use ($campaign) {
@@ -236,7 +235,6 @@ class CampaignService
                     })
                     ->get();
 
-                // Add all company contacts to the campaign
                 $contactData = $contacts->map(function ($contact) use ($campaign) {
                     return [
                         'campaign_id' => $campaign->id,
@@ -258,13 +256,13 @@ class CampaignService
     }
 
     /**
-     * Get a formatted list of recipients for a company.
+     * Get a formatted list of recipients for a territory.
      *
      * @return string Formatted recipient list (e.g., "Doug, Angela, and John")
      */
-    public function getRecipientsListForCompany(Company $company): string
+    public function getRecipientsListForTerritory(Territory $territory): string
     {
-        $contacts = $company->contacts()->whereNotNull('email')->get();
+        $contacts = $territory->contacts()->whereNotNull('email')->get();
 
         return RecipientsFormatter::format($contacts);
     }
@@ -324,25 +322,25 @@ class CampaignService
     }
 
     /**
-     * Process company campaigns by dispatching jobs for each company
+     * Process territory campaigns by dispatching jobs for each territory
      *
      * @param  Campaign  $campaign  The campaign to process
      * @return bool Whether the operation was successful
      */
-    public function processCompanyCampaign(Campaign $campaign): bool
+    public function processTerritoryCampaign(Campaign $campaign): bool
     {
         if ($campaign->type !== Campaign::TYPE_COMPANY) {
             return false;
         }
 
-        $companies = $campaign->companies;
+        $territories = $campaign->territories;
 
-        if ($companies->isEmpty()) {
+        if ($territories->isEmpty()) {
             return false;
         }
 
-        foreach ($companies as $company) {
-            SendCompanyCampaignEmailJob::dispatch($campaign, $company);
+        foreach ($territories as $territory) {
+            SendTerritoryCampaignEmailJob::dispatch($campaign, $territory);
         }
 
         return true;
