@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "lighting-agency-overview.md",
+                "file": "categorization-guide.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "lighting-agency-overview"
+              "title": "categorization-guide"
             }
           }
         ]
@@ -182,14 +182,16 @@
   },
   "active": "5fdf1e1eaf79e807",
   "lastOpenFiles": [
-    "categorization-guide.md",
+    "lighting-agency-overview.md",
+    "sample-management.md",
+    "customers/p-ls.md",
+    "customers/federated-lighting.md",
+    "customers/chicago-lightworks.md",
     "roles/sales.md",
     "roles/project-manager.md",
     "roles/principal.md",
     "roles/other.md",
     "roles/operations.md",
-    "sample-management.md",
-    "customers/p-ls.md",
-    "customers/chicago-lightworks.md"
+    "categorization-guide.md"
   ]
 }

@@ -18,11 +18,11 @@ Rep agencies do NOT manufacture anything. They sell, specify, quote, and support
 
 From an Electrical Wholesaling survey covering $2.1B+ in combined sales:
 
-| Size | Employees | Sales/Salesperson | Support Ratio |
-|---|---|---|---|
-| Small | 3-4 | — | 1.1 inside per outside |
-| Mid | ~15-30 | $4.1M | 1.44 inside per outside |
-| Large | 50-100+ | $5.1M | 1.76 inside per outside |
+| Size  | Employees | Sales/Salesperson | Support Ratio           |
+| ----- | --------- | ----------------- | ----------------------- |
+| Small | 3-4       | —                 | 1.1 inside per outside  |
+| Mid   | ~15-30    | $4.1M             | 1.44 inside per outside |
+| Large | 50-100+   | $5.1M             | 1.76 inside per outside |
 
 Large firms nearly doubled their sales staff from 17.5 to 34.8 people between 2006-2018. The business is getting more complex — projects now span 18-24 months, and reps manage up to 100 incompatible manufacturer portals.
 
