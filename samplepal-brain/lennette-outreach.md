@@ -20,11 +20,12 @@ Lennette shared SamplePal with agency principals across the Southeast. She plans
 | Lighting Associates Inc          | Suwanee, GA        | https://www.lightingassociates.com | Doug Bogue       | President / CEO                           | dbogue@lightingassociates.com        |
 | Arch. Sales & Illumination (ASI) | Jacksonville, FL   | https://www.asilighting.com        | Pat Walsh        | Principal / Head Coach                    | pwalsh@asilighting.com               |
 | Arch. Sales & Illumination (ASI) | Jacksonville, FL   | https://www.asilighting.com        | Shawn Fentress   | Principal / Sales Guy                     | sfentress@asilighting.com            |
-| Clear Advantage Lighting Inc     | Memphis, TN        | —                                  | —                | No contacts in database                   |                                      |
-| AMA Lighting                     | Mobile, AL         | —                                  | —                | No contacts in database                   |                                      |
-| AMA of Birmingham LLC            | Mountain Brook, AL | —                                  | —                | No contacts in database                   |                                      |
-| Hartwell Cook                    | Jackson, MS        | —                                  | —                | No contacts in database                   |                                      |
-| LEA Baton Rouge                  | Baton Rouge, LA    | —                                  | —                | No contacts in database                   |                                      |
+| Clear Advantage Lighting Inc     | Memphis, TN        | https://ctheadvantage.com          | Craig Shaw       | Principal                                 | craig@ctheadvantage.com              |
+| AMA Lighting                     | Mobile, AL         | https://amalighting.com            | Warren Stojcich  | Managing Principal, Director of Sales     | wstojcich@amalighting.com            |
+| AMA of Birmingham LLC            | Mountain Brook, AL | https://amalighting.com            | —                | No contacts in database                   |                                      |
+| Hartwell Cook                    | Jackson, MS        | https://hartwellcook.com           | Robert Tickner   | Principal, Specification Sales            | rtickner3@hartwellcook.com           |
+| LEA Baton Rouge                  | Baton Rouge, LA    | https://lea-inc.com                | Travis D'Amico   | Principal                                 | tdamico@leabr.com                    |
+| LEA Baton Rouge                  | Baton Rouge, LA    | https://lea-inc.com                | Trent D'Amico    | Principal                                 | trentdamico@leabr.com                |
 
 ## Email Draft
 
